@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matchrank"
+version = "1.0.0"
+description = "ML job-matching service: training pipeline, ranking evaluation, FastAPI serving, drift checks"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lleyton Magama" }]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
