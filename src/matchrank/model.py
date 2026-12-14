@@ -44,7 +44,7 @@ def _candidates() -> dict[str, object]:
     return {
         "logistic_regression": Pipeline([
             ("scale", StandardScaler()),
-            ("clf", LogisticRegression(max_iter=1000, C=1.0)),
+            ("clf", LogisticRegression(max_iter=1000, alpha=1.0)),
         ]),
         "hist_gradient_boosting": HistGradientBoostingClassifier(
             max_iter=300, learning_rate=0.06, max_leaf_nodes=31,
