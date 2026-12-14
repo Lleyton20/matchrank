@@ -1,0 +1,149 @@
+{
+  "model_name": "matchrank",
+  "model_version": "1.0.0+ee85b9fc",
+  "algorithm": "logistic_regression",
+  "trained_at_utc": "2026-12-14T08:27:49+00:00",
+  "dataset_seed": 42,
+  "data_hash": "ee85b9fc0ee0750f4a947ed0917475268096404131f7883968e9403d5d8a00c5",
+  "data_note": "Synthetic data; labels from a transparent ground-truth function + noise.",
+  "n_jobs": 420,
+  "n_candidates": 650,
+  "n_pairs": 26000,
+  "split_sizes": {
+    "train": 15600,
+    "validation": 5200,
+    "test": 5200
+  },
+  "feature_names": [
+    "exact_overlap_ratio",
+    "exact_core_coverage",
+    "canonical_core_coverage",
+    "canonical_nice_coverage",
+    "proficiency_weighted_core",
+    "missing_core_count",
+    "jaccard_canonical",
+    "tfidf_cosine",
+    "experience_gap",
+    "underqualified",
+    "overqualified",
+    "domain_match",
+    "degree_gap",
+    "location_fit",
+    "candidate_skill_count",
+    "job_skill_count",
+    "title_token_overlap"
+  ],
+  "validation_metrics_by_model": {
+    "logistic_regression": {
+      "precision@5": 0.9353846153846151,
+      "recall@5": 0.33514982225111256,
+      "ndcg@5": 0.8985453448011855,
+      "precision@10": 0.8992307692307694,
+      "recall@10": 0.6269057442341798,
+      "ndcg@10": 0.9129622871551888,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9800546178795937,
+      "positive_rate": 0.38826923076923076,
+      "pairs": 5200.0
+    },
+    "hist_gradient_boosting": {
+      "precision@5": 0.9415384615384612,
+      "recall@5": 0.3348112504009128,
+      "ndcg@5": 0.8910727557989019,
+      "precision@10": 0.8984615384615388,
+      "recall@10": 0.6229347108342815,
+      "ndcg@10": 0.9123813011294815,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9815376993070701,
+      "positive_rate": 0.38826923076923076,
+      "pairs": 5200.0
+    }
+  },
+  "test_metrics": {
+    "precision@5": 0.9492307692307692,
+    "recall@5": 0.3504107862019813,
+    "ndcg@5": 0.8982400614294194,
+    "precision@10": 0.8961538461538466,
+    "recall@10": 0.6253105273360612,
+    "ndcg@10": 0.917587729762254,
+    "candidates_scored": 130.0,
+    "roc_auc": 0.9811646554062102,
+    "positive_rate": 0.39403846153846156,
+    "pairs": 5200.0,
+    "ece": 0.008099008380924633
+  },
+  "baseline_test_metrics": {
+    "precision@5": 0.8953846153846151,
+    "recall@5": 0.3210210138176295,
+    "ndcg@5": 0.8141976308297185,
+    "precision@10": 0.8538461538461539,
+    "recall@10": 0.5840229982272082,
+    "ndcg@10": 0.8530102610429408,
+    "candidates_scored": 130.0,
+    "roc_auc": 0.9464526588273122,
+    "positive_rate": 0.39403846153846156,
+    "pairs": 5200.0
+  },
+  "calibration_bins": [
+    {
+      "bin": "0.0-0.1",
+      "count": 2581,
+      "mean_predicted": 0.00799504792789253,
+      "observed_rate": 0.008136381247578458
+    },
+    {
+      "bin": "0.1-0.2",
+      "count": 175,
+      "mean_predicted": 0.14571440666694413,
+      "observed_rate": 0.17142857142857143
+    },
+    {
+      "bin": "0.2-0.3",
+      "count": 118,
+      "mean_predicted": 0.2531225794661981,
+      "observed_rate": 0.2796610169491525
+    },
+    {
+      "bin": "0.3-0.4",
+      "count": 140,
+      "mean_predicted": 0.35305084140666976,
+      "observed_rate": 0.39285714285714285
+    },
+    {
+      "bin": "0.4-0.5",
+      "count": 99,
+      "mean_predicted": 0.45342476038344315,
+      "observed_rate": 0.41414141414141414
+    },
+    {
+      "bin": "0.5-0.6",
+      "count": 121,
+      "mean_predicted": 0.5560028711381092,
+      "observed_rate": 0.5206611570247934
+    },
+    {
+      "bin": "0.6-0.7",
+      "count": 127,
+      "mean_predicted": 0.6502902721898566,
+      "observed_rate": 0.6535433070866141
+    },
+    {
+      "bin": "0.7-0.8",
+      "count": 160,
+      "mean_predicted": 0.7548938256294233,
+      "observed_rate": 0.75
+    },
+    {
+      "bin": "0.8-0.9",
+      "count": 208,
+      "mean_predicted": 0.8534023214565525,
+      "observed_rate": 0.7932692307692307
+    },
+    {
+      "bin": "0.9-1.0",
+      "count": 1471,
+      "mean_predicted": 0.9821049874521606,
+      "observed_rate": 0.9775662814411965
+    }
+  ]
+}
