@@ -39,6 +39,15 @@ Held-out test results (5200 pairs, 130 unseen candidates):
   ROC-AUC              0.9812             0.9465
   Calibration ECE      0.0081
 
+Slice check at threshold 0.5 (selection rate / recall by group):
+  junior (<2y)     sel 0.309  recall 0.866  pairs 1600
+  senior (5y+)     sel 0.466  recall 0.938  pairs 1880
+  ...
+Threshold sweep (overall):
+  t=0.3  precision 0.845  recall 0.959  FPR 0.115  FN 84  FP 361
+  t=0.5  precision 0.896  recall 0.912  FPR 0.069  FN 180  FP 218
+  t=0.7  precision 0.937  recall 0.841  FPR 0.037  FN 326  FP 116
+
 Sample query — ML candidate (writes 'ml', 'sklearn', 'etl'):
   1. [0.999] Machine Learning Engineer @ Fernway (Chicago, IL)
        matched: python, sql, scikit-learn, data pipelines | missing core: none
@@ -85,6 +94,42 @@ rates closely (e.g. the 0.9–1.0 bin predicts 0.982 and observes 0.978 across
 - At a 0.5 threshold overall: 180 false negatives and 218 false positives out
   of 5,200 test pairs.
 
+### Slice check + threshold analysis (measured on the same test split)
+
+Overall metrics can hide a model that works for one kind of candidate and
+not another, so `fairness.py` re-measures the test split by candidate
+degree, experience band, and domain, and sweeps the decision threshold.
+Rates with an empty denominator report as undefined, never as 0.
+
+- **Experience is the widest slice gap.** At 0.5, juniors (<2y) are
+  selected at 0.309 with recall 0.866, vs seniors (5y+) at 0.466 / 0.938 —
+  a 0.157 selection-rate gap. Part of that gap is in the ground truth
+  itself (the labeling function rewards experience and proficiency fit),
+  which is exactly why the slice check exists: it makes the effect
+  visible and quantified instead of hidden inside the overall NDCG.
+  Degree slices are close (selection-rate gap 0.046, bachelor lowest,
+  PhD highest); candidate-domain gap is 0.201 (mobile lowest, ML highest).
+- **The 0.5 threshold is a choice, and now a measured one:**
+
+  | Threshold | Precision | Recall | FPR | FN | FP |
+  |---:|---:|---:|---:|---:|---:|
+  | 0.3 | 0.845 | 0.959 | 0.115 | 84 | 361 |
+  | 0.5 | 0.896 | 0.912 | 0.069 | 180 | 218 |
+  | 0.7 | 0.937 | 0.841 | 0.037 | 326 | 116 |
+
+  Lowering the threshold to 0.3 nearly halves missed matches (FN 180 → 84)
+  at the cost of more false alarms — the right operating point depends on
+  whether the product serves candidates (favor recall) or recruiters
+  (favor precision). Full sweep (0.3–0.7) is in the demo output and in
+  `metadata.json` (`threshold_sweep`, `slice_metrics`).
+
+> **Not a protected-class fairness audit.** The synthetic data has no
+> protected attributes (race, gender, age, …), so these slices are the
+> methodology — per-group rates and gaps, computed from scratch — run on
+> the attributes the data actually has. A real hiring tool would need
+> protected-group testing, with the legal/ethical handling that
+> requires, before any production use.
+
 ## Architecture
 
 ```mermaid
@@ -113,7 +158,7 @@ flowchart LR
   histogram gradient boosting, chosen on validation NDCG@10. Artifact is
   versioned (`1.0.0+<data-hash>`) with `metadata.json`: training date, data
   hash, split sizes, feature names, validation/test/baseline metrics,
-  calibration bins.
+  calibration bins, slice metrics, and the threshold sweep.
 - **Metrics** (`metrics.py`) — Precision@k, Recall@k, NDCG@k, ROC-AUC,
   calibration/ECE implemented from scratch and unit-tested against
   hand-computed cases, so every number can be explained line by line.
@@ -124,6 +169,11 @@ flowchart LR
   first use if no artifact exists, so it runs from a clean checkout.
 - **Drift** (`drift.py`) — Population Stability Index per feature between
   training pairs and a new batch, with stable/moderate/significant bands.
+- **Slice + threshold analysis** (`fairness.py`) — per-group selection
+  rate, precision, recall/TPR, FPR and max−min gaps by degree, experience
+  band, and candidate domain, plus a threshold sweep (precision/recall/
+  FPR/FN/FP per operating point), all from scratch on confusion counts.
+  Stored in `metadata.json` and printed by the demo.
 
 ## Quickstart
 
@@ -157,6 +207,7 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 | Train/validation/test discipline, leakage awareness | Candidate-group splits, train-only vectorizer/scaler |
 | Ranking & classification evaluation | P@k, R@k, NDCG, ROC-AUC, calibration/ECE, baseline comparison |
 | Error analysis | Measured failure slices (synonyms, cross-domain, underqualified) |
+| Responsible ML: slice fairness + threshold analysis | Per-group rates/gaps by degree, experience, domain; threshold sweep with FN/FP costs (not a protected-class audit — synthetic data has none) |
 | Model serving / APIs | FastAPI `/match` with explanations and input validation |
 | MLOps basics | Versioned artifacts, metadata (data hash, metrics), drift detection (PSI), CI |
 | Testing | Unit tests for metrics (hand-computed), features, API contract, drift |
@@ -170,16 +221,16 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
   against a known catalog is the intended use; cold-start jobs are untested.
 - **Alias map is hand-built** and incomplete by design — the synonym failure
   slice above is the measured cost. Embeddings would be the next step.
-- **No fairness audit.** Real hiring tools need bias testing across protected
-  groups before any production use; this demo must not be used for real
-  hiring decisions.
+- **Slice analysis is not a protected-class fairness audit.** Slices cover
+  degree, experience band, and domain — the attributes synthetic data has.
+  Real hiring tools need bias testing across protected groups before any
+  production use; this demo must not be used for real hiring decisions.
 - Single-node, in-memory catalog; no auth, rate limiting, or persistence.
 
 ## Roadmap
 
 - Sentence-embedding features to close the synonym gap, evaluated the same way
 - Learning-to-rank objective (pairwise/listwise) vs the current classifier
-- Fairness slice metrics and threshold analysis
 - Docker packaging and a hosted demo
 
 ## License

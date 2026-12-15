@@ -2,7 +2,7 @@
   "model_name": "matchrank",
   "model_version": "1.0.0+ee85b9fc",
   "algorithm": "logistic_regression",
-  "trained_at_utc": "2026-12-14T08:27:49+00:00",
+  "trained_at_utc": "2026-12-15T19:53:17+00:00",
   "dataset_seed": 42,
   "data_hash": "ee85b9fc0ee0750f4a947ed0917475268096404131f7883968e9403d5d8a00c5",
   "data_note": "Synthetic data; labels from a transparent ground-truth function + noise.",
@@ -144,6 +144,336 @@
       "count": 1471,
       "mean_predicted": 0.9821049874521606,
       "observed_rate": 0.9775662814411965
+    }
+  ],
+  "slice_metrics": {
+    "by_degree": {
+      "bachelor": {
+        "pairs": 3520,
+        "positive_rate": 0.38892045454545454,
+        "mean_score": 0.38241655168463784,
+        "selection_rate": 0.3880681818181818,
+        "precision": 0.8982430453879942,
+        "recall_tpr": 0.8962746530314097,
+        "miss_rate": 0.10372534696859026,
+        "fpr": 0.06462110646211065,
+        "f1": 0.8972577696526507,
+        "false_negatives": 142,
+        "false_positives": 139
+      },
+      "master": {
+        "pairs": 960,
+        "positive_rate": 0.4166666666666667,
+        "mean_score": 0.43055651817824564,
+        "selection_rate": 0.43020833333333336,
+        "precision": 0.910411622276029,
+        "recall_tpr": 0.94,
+        "miss_rate": 0.06000000000000005,
+        "fpr": 0.06607142857142857,
+        "f1": 0.9249692496924968,
+        "false_negatives": 24,
+        "false_positives": 37
+      },
+      "none": {
+        "pairs": 400,
+        "positive_rate": 0.415,
+        "mean_score": 0.42139382780504664,
+        "selection_rate": 0.4225,
+        "precision": 0.9230769230769231,
+        "recall_tpr": 0.9397590361445783,
+        "miss_rate": 0.06024096385542166,
+        "fpr": 0.05555555555555555,
+        "f1": 0.9313432835820897,
+        "false_negatives": 10,
+        "false_positives": 13
+      },
+      "phd": {
+        "pairs": 320,
+        "positive_rate": 0.35625,
+        "mean_score": 0.4223505196846057,
+        "selection_rate": 0.434375,
+        "precision": 0.7913669064748201,
+        "recall_tpr": 0.9649122807017544,
+        "miss_rate": 0.03508771929824561,
+        "fpr": 0.1407766990291262,
+        "f1": 0.8695652173913044,
+        "false_negatives": 4,
+        "false_positives": 29
+      }
+    },
+    "by_experience_band": {
+      "junior (<2y)": {
+        "pairs": 1600,
+        "positive_rate": 0.29,
+        "mean_score": 0.30293616313208577,
+        "selection_rate": 0.309375,
+        "precision": 0.8121212121212121,
+        "recall_tpr": 0.8663793103448276,
+        "miss_rate": 0.13362068965517238,
+        "fpr": 0.0818661971830986,
+        "f1": 0.8383733055265902,
+        "false_negatives": 62,
+        "false_positives": 93
+      },
+      "mid (2-5y)": {
+        "pairs": 1720,
+        "positive_rate": 0.425,
+        "mean_score": 0.41276116995358764,
+        "selection_rate": 0.41627906976744183,
+        "precision": 0.9301675977653632,
+        "recall_tpr": 0.9110807113543091,
+        "miss_rate": 0.08891928864569087,
+        "fpr": 0.05055611729019211,
+        "f1": 0.9205252246026261,
+        "false_negatives": 65,
+        "false_positives": 50
+      },
+      "senior (5y+)": {
+        "pairs": 1880,
+        "positive_rate": 0.4542553191489362,
+        "mean_score": 0.4619697571652264,
+        "selection_rate": 0.46595744680851064,
+        "precision": 0.9143835616438356,
+        "recall_tpr": 0.9379391100702577,
+        "miss_rate": 0.06206088992974235,
+        "fpr": 0.07309941520467836,
+        "f1": 0.9260115606936415,
+        "false_negatives": 53,
+        "false_positives": 75
+      }
+    },
+    "by_candidate_domain": {
+      "backend": {
+        "pairs": 960,
+        "positive_rate": 0.353125,
+        "mean_score": 0.38383402891972346,
+        "selection_rate": 0.39479166666666665,
+        "precision": 0.8469656992084432,
+        "recall_tpr": 0.9469026548672567,
+        "miss_rate": 0.053097345132743334,
+        "fpr": 0.09339774557165861,
+        "f1": 0.8941504178272981,
+        "false_negatives": 18,
+        "false_positives": 58
+      },
+      "data": {
+        "pairs": 960,
+        "positive_rate": 0.37083333333333335,
+        "mean_score": 0.3449821711355256,
+        "selection_rate": 0.33125,
+        "precision": 0.8773584905660378,
+        "recall_tpr": 0.7837078651685393,
+        "miss_rate": 0.2162921348314607,
+        "fpr": 0.06456953642384106,
+        "f1": 0.827893175074184,
+        "false_negatives": 77,
+        "false_positives": 39
+      },
+      "devops": {
+        "pairs": 440,
+        "positive_rate": 0.45681818181818185,
+        "mean_score": 0.4617763119405419,
+        "selection_rate": 0.4772727272727273,
+        "precision": 0.9285714285714286,
+        "recall_tpr": 0.9701492537313433,
+        "miss_rate": 0.02985074626865669,
+        "fpr": 0.06276150627615062,
+        "f1": 0.948905109489051,
+        "false_negatives": 6,
+        "false_positives": 15
+      },
+      "frontend": {
+        "pairs": 760,
+        "positive_rate": 0.46710526315789475,
+        "mean_score": 0.46663471423492403,
+        "selection_rate": 0.4710526315789474,
+        "precision": 0.9581005586592178,
+        "recall_tpr": 0.9661971830985916,
+        "miss_rate": 0.033802816901408406,
+        "fpr": 0.037037037037037035,
+        "f1": 0.9621318373071528,
+        "false_negatives": 12,
+        "false_positives": 15
+      },
+      "ml": {
+        "pairs": 720,
+        "positive_rate": 0.49027777777777776,
+        "mean_score": 0.47397207733986185,
+        "selection_rate": 0.4875,
+        "precision": 0.9202279202279202,
+        "recall_tpr": 0.9150141643059491,
+        "miss_rate": 0.08498583569405094,
+        "fpr": 0.07629427792915532,
+        "f1": 0.9176136363636364,
+        "false_negatives": 30,
+        "false_positives": 28
+      },
+      "mobile": {
+        "pairs": 880,
+        "positive_rate": 0.2636363636363636,
+        "mean_score": 0.28627327259489344,
+        "selection_rate": 0.2863636363636364,
+        "precision": 0.8134920634920635,
+        "recall_tpr": 0.8836206896551724,
+        "miss_rate": 0.11637931034482762,
+        "fpr": 0.07253086419753087,
+        "f1": 0.8471074380165289,
+        "false_negatives": 27,
+        "false_positives": 47
+      },
+      "security": {
+        "pairs": 480,
+        "positive_rate": 0.44375,
+        "mean_score": 0.44267151897605633,
+        "selection_rate": 0.45625,
+        "precision": 0.9269406392694064,
+        "recall_tpr": 0.9530516431924883,
+        "miss_rate": 0.04694835680751175,
+        "fpr": 0.0599250936329588,
+        "f1": 0.9398148148148149,
+        "false_negatives": 10,
+        "false_positives": 16
+      }
+    },
+    "gaps": {
+      "by_degree": {
+        "selection_rate": {
+          "gap": 0.0463068181818182,
+          "highest_group": "phd",
+          "lowest_group": "bachelor"
+        },
+        "recall_tpr": {
+          "gap": 0.06863762767034465,
+          "highest_group": "phd",
+          "lowest_group": "bachelor"
+        },
+        "fpr": {
+          "gap": 0.08522114347357065,
+          "highest_group": "phd",
+          "lowest_group": "none"
+        },
+        "precision": {
+          "gap": 0.13171001660210302,
+          "highest_group": "none",
+          "lowest_group": "phd"
+        }
+      },
+      "by_experience_band": {
+        "selection_rate": {
+          "gap": 0.15658244680851063,
+          "highest_group": "senior (5y+)",
+          "lowest_group": "junior (<2y)"
+        },
+        "recall_tpr": {
+          "gap": 0.07155979972543003,
+          "highest_group": "senior (5y+)",
+          "lowest_group": "junior (<2y)"
+        },
+        "fpr": {
+          "gap": 0.03131007989290648,
+          "highest_group": "junior (<2y)",
+          "lowest_group": "mid (2-5y)"
+        },
+        "precision": {
+          "gap": 0.11804638564415104,
+          "highest_group": "mid (2-5y)",
+          "lowest_group": "junior (<2y)"
+        }
+      },
+      "by_candidate_domain": {
+        "selection_rate": {
+          "gap": 0.2011363636363636,
+          "highest_group": "ml",
+          "lowest_group": "mobile"
+        },
+        "recall_tpr": {
+          "gap": 0.186441388562804,
+          "highest_group": "devops",
+          "lowest_group": "data"
+        },
+        "fpr": {
+          "gap": 0.05636070853462158,
+          "highest_group": "backend",
+          "lowest_group": "frontend"
+        },
+        "precision": {
+          "gap": 0.14460849516715435,
+          "highest_group": "frontend",
+          "lowest_group": "mobile"
+        }
+      }
+    }
+  },
+  "threshold_sweep": [
+    {
+      "threshold": 0.3,
+      "pairs": 5200,
+      "positive_rate": 0.39403846153846156,
+      "mean_score": 0.39675965707733335,
+      "selection_rate": 0.4473076923076923,
+      "precision": 0.8447979363714532,
+      "recall_tpr": 0.95900439238653,
+      "miss_rate": 0.040995607613469986,
+      "fpr": 0.1145668041891463,
+      "f1": 0.8982857142857144,
+      "false_negatives": 84,
+      "false_positives": 361
+    },
+    {
+      "threshold": 0.4,
+      "pairs": 5200,
+      "positive_rate": 0.39403846153846156,
+      "mean_score": 0.39675965707733335,
+      "selection_rate": 0.4203846153846154,
+      "precision": 0.8737419945105215,
+      "recall_tpr": 0.9321620302586627,
+      "miss_rate": 0.06783796974133727,
+      "fpr": 0.08759124087591241,
+      "f1": 0.9020070838252656,
+      "false_negatives": 139,
+      "false_positives": 276
+    },
+    {
+      "threshold": 0.5,
+      "pairs": 5200,
+      "positive_rate": 0.39403846153846156,
+      "mean_score": 0.39675965707733335,
+      "selection_rate": 0.40134615384615385,
+      "precision": 0.8955438428366076,
+      "recall_tpr": 0.9121522693997072,
+      "miss_rate": 0.08784773060029283,
+      "fpr": 0.06918438590923516,
+      "f1": 0.9037717601547388,
+      "false_negatives": 180,
+      "false_positives": 218
+    },
+    {
+      "threshold": 0.6,
+      "pairs": 5200,
+      "positive_rate": 0.39403846153846156,
+      "mean_score": 0.39675965707733335,
+      "selection_rate": 0.3780769230769231,
+      "precision": 0.9186164801627671,
+      "recall_tpr": 0.8814055636896047,
+      "miss_rate": 0.11859443631039535,
+      "fpr": 0.050777530942557915,
+      "f1": 0.899626400996264,
+      "false_negatives": 243,
+      "false_positives": 160
+    },
+    {
+      "threshold": 0.7,
+      "pairs": 5200,
+      "positive_rate": 0.39403846153846156,
+      "mean_score": 0.39675965707733335,
+      "selection_rate": 0.35365384615384615,
+      "precision": 0.9369222403480152,
+      "recall_tpr": 0.8408979990239142,
+      "miss_rate": 0.15910200097608584,
+      "fpr": 0.03681370993335449,
+      "f1": 0.8863168724279835,
+      "false_negatives": 326,
+      "false_positives": 116
     }
   ]
 }

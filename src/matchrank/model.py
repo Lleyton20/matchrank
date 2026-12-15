@@ -21,6 +21,7 @@ from .features import (
     FEATURE_NAMES, FeatureBuilder, baseline_score, pairs_for_split,
     split_candidates,
 )
+from .fairness import fairness_report
 from .metrics import (
     calibration_bins, expected_calibration_error, ranking_metrics, roc_auc,
 )
@@ -98,6 +99,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         test_labels, [float(s) for s in test_scores])
     baseline_scores = np.array([baseline_score(c, j) for c, j, *_ in rows["test"]])
     baseline_metrics = _evaluate(rows["test"], baseline_scores)
+    slices = fairness_report(rows["test"], test_scores)
 
     metadata = {
         "model_name": "matchrank",
@@ -117,6 +119,11 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "baseline_test_metrics": baseline_metrics,
         "calibration_bins": calibration_bins(
             test_labels, [float(s) for s in test_scores]),
+        "slice_metrics": {
+            k: slices[k] for k in
+            ("by_degree", "by_experience_band", "by_candidate_domain", "gaps")
+        },
+        "threshold_sweep": slices["threshold_sweep"],
     }
     model = TrainedModel(estimator=estimator, feature_builder=builder,
                          metadata=metadata)
@@ -128,6 +135,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "calibration": metadata["calibration_bins"],
         "error_analysis": error_analysis(ds, rows["test"], test_scores,
                                          baseline_scores),
+        "fairness": slices,
     }
     return model, report
 

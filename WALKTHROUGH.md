@@ -95,17 +95,42 @@ matters if a product thresholds on them.
 - CI runs the test suite plus the full demo (train + evaluate + rank +
   drift) on every push.
 
+## Slice check + threshold analysis (added later)
+
+Overall metrics hid *who* the model works for, so I added `fairness.py`:
+per-group selection rate, precision, recall, and FPR by degree, experience
+band, and candidate domain — computed from scratch on confusion counts,
+with undefined rates (empty denominator) reported as such, never as 0 —
+plus a sweep of the decision threshold.
+
+What it found on the test split, and how to say it honestly:
+
+- Juniors (<2y) are selected at 0.309 / recall 0.866 vs seniors (5y+) at
+  0.466 / 0.938 — a 0.157 selection-rate gap. Say the next part out loud:
+  part of that gap is built into the ground truth (the labeling function
+  rewards experience fit), so the slice check is measuring a real property
+  of the data-generating process, not discovering discrimination. Its job
+  is to make the effect visible and quantified.
+- Degree slices are tight (gap 0.046); domain gap is 0.201 (mobile lowest).
+- Threshold sweep: at 0.3, recall 0.959 with 84 missed matches; at 0.7,
+  precision 0.937 but 326 missed. "0.5 is a product decision, not a
+  default" is the interview line — candidates want recall, recruiters
+  want precision.
+- **Never call this a fairness audit of protected groups.** The synthetic
+  data has no protected attributes. This is slice/threshold methodology;
+  a real hiring system would need protected-group testing first, and the
+  README says this demo must not be used for real hiring decisions.
+
 ## What I'd do next
 
 1. Sentence embeddings for skill/text similarity to close the synonym gap,
    measured against the same harness.
 2. Learning-to-rank (pairwise) instead of pointwise classification.
-3. Fairness slices — mandatory before anything hiring-adjacent touches real
-   people; the README states this must not be used for real hiring decisions.
-4. Real feedback data (clicks/applies) with position-bias correction.
+3. Real feedback data (clicks/applies) with position-bias correction.
 
 ## Numbers to have memorized
 
 26,000 pairs · 130 unseen test candidates · NDCG@10 0.918 vs 0.853 baseline ·
 ROC-AUC 0.981 vs 0.946 · ECE 0.008 · synonym slice miss rate 20.1% ·
+junior-vs-senior selection gap 0.157 · threshold 0.3 → FN 84 vs 0.7 → FN 326 ·
 17 features · PSI drift threshold 0.25.

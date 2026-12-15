@@ -42,6 +42,22 @@ def main() -> None:
               f"{report['baseline'][key]:>18.4f}")
     print(f"  {'Calibration ECE':<16} {report['test']['ece']:>10.4f}")
 
+    fair = report["fairness"]
+    print("\nSlice check at threshold 0.5 (selection rate / recall by group):")
+    for grouping in ("by_degree", "by_experience_band"):
+        for group, m in fair[grouping].items():
+            print(f"  {group:<16} sel {m['selection_rate']:.3f}  "
+                  f"recall {m['recall_tpr']:.3f}  pairs {m['pairs']}")
+    for grouping in ("by_degree", "by_experience_band", "by_candidate_domain"):
+        gap = fair["gaps"][grouping]["selection_rate"]
+        print(f"  selection-rate gap ({grouping}): {gap['gap']:.3f} "
+              f"({gap['lowest_group']} lowest, {gap['highest_group']} highest)")
+    print("Threshold sweep (overall):")
+    for row in fair["threshold_sweep"]:
+        print(f"  t={row['threshold']:.1f}  precision {row['precision']:.3f}  "
+              f"recall {row['recall_tpr']:.3f}  FPR {row['fpr']:.3f}  "
+              f"FN {row['false_negatives']}  FP {row['false_positives']}")
+
     candidate = Candidate(
         candidate_id="demo", domain="ml",
         skills={"python": 3, "ml": 2, "sklearn": 2, "sql": 3,
