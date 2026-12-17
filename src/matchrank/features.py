@@ -1,9 +1,11 @@
-"""Feature pipeline: structured skill-overlap features + TF-IDF text cosine.
+"""Feature pipeline: structured skill-overlap features + TF-IDF/LSA text.
 
 Leakage controls (also documented in the README):
 - Train/validation/test splits are by candidate, so no candidate appears
   in two splits; the model must generalize to unseen people.
 - The TF-IDF vectorizer is fit on training texts only and then frozen.
+- The LSA projection (TruncatedSVD over the TF-IDF matrix) is likewise
+  fit on training texts only and then frozen.
 - Feature standardization lives inside the sklearn pipeline, fit on train.
 """
 
@@ -12,7 +14,9 @@ from __future__ import annotations
 import random
 
 import numpy as np
+from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import Normalizer
 
 from .data import DEGREE_RANK, Candidate, Dataset, Job, canonicalize
 
@@ -25,6 +29,7 @@ FEATURE_NAMES: tuple[str, ...] = (
     "missing_core_count",
     "jaccard_canonical",
     "tfidf_cosine",
+    "lsa_cosine",               # latent-semantic (SVD) text cosine
     "experience_gap",
     "underqualified",
     "overqualified",
@@ -55,18 +60,42 @@ def split_candidates(candidate_ids: list[str], seed: int = 7,
 
 
 class FeatureBuilder:
-    """Fits TF-IDF on training texts; transforms candidate-job pairs."""
+    """Fits TF-IDF + LSA on training texts; transforms candidate-job pairs.
 
-    def __init__(self, max_features: int = 4000) -> None:
+    LSA (latent semantic analysis) projects the TF-IDF vectors through a
+    truncated SVD fit on the training texts only. Terms that co-occur in
+    training land near each other in the latent space, so two texts can
+    score as similar even when they share few exact words — the classic
+    first step past pure keyword/TF-IDF matching toward the synonym gap
+    measured in the error analysis. It is not a neural embedding: it can
+    only learn associations present in the training corpus.
+    """
+
+    def __init__(self, max_features: int = 4000, lsa_components: int = 30) -> None:
         self.vectorizer = TfidfVectorizer(
             lowercase=True, ngram_range=(1, 2), max_features=max_features,
             sublinear_tf=True,
         )
+        self.lsa_components = lsa_components
+        self.svd: TruncatedSVD | None = None
+        self._lsa_normalizer: Normalizer | None = None
         self._fitted = False
 
     def fit(self, candidates: list[Candidate], jobs: list[Job]) -> "FeatureBuilder":
         texts = [c.summary for c in candidates] + [j.description for j in jobs]
-        self.vectorizer.fit(texts)
+        matrix = self.vectorizer.fit_transform(texts)
+        # TruncatedSVD needs 1 <= n_components < min(shape); tiny fixtures
+        # (a handful of texts / terms) fall back to no LSA instead of
+        # failing — lsa_cosine is then a constant 0.0.
+        n_components = min(self.lsa_components, matrix.shape[0] - 1,
+                           matrix.shape[1] - 1)
+        if n_components >= 1:
+            self.svd = TruncatedSVD(n_components=n_components, random_state=7)
+            self.svd.fit(matrix)
+            self._lsa_normalizer = Normalizer(copy=False)
+        else:
+            self.svd = None
+            self._lsa_normalizer = None
         self._fitted = True
         return self
 
@@ -76,16 +105,30 @@ class FeatureBuilder:
         # Rows are L2-normalized by TfidfVectorizer, so dot = cosine.
         return np.asarray(cand_vecs.multiply(job_vecs).sum(axis=1)).ravel()
 
+    def _lsa_cosines(self, candidates: list[Candidate], jobs: list[Job]) -> np.ndarray:
+        if self.svd is None or self._lsa_normalizer is None:
+            return np.zeros(len(candidates), dtype=float)
+        cand_vecs = self._lsa_normalizer.transform(self.svd.transform(
+            self.vectorizer.transform([c.summary for c in candidates])))
+        job_vecs = self._lsa_normalizer.transform(self.svd.transform(
+            self.vectorizer.transform([j.description for j in jobs])))
+        # Rows are L2-normalized above, so the row-wise dot is a cosine.
+        return np.clip(np.einsum("ij,ij->i", cand_vecs, job_vecs), -1.0, 1.0)
+
     def transform_pairs(self, pairs: list[tuple[Candidate, Job]]) -> np.ndarray:
         if not self._fitted:
             raise RuntimeError("FeatureBuilder must be fit before transform")
-        cosines = self._tfidf_cosines([c for c, _ in pairs], [j for _, j in pairs])
-        rows = [self._pair_features(c, j, float(cos))
-                for (c, j), cos in zip(pairs, cosines)]
+        cand_list = [c for c, _ in pairs]
+        job_list = [j for _, j in pairs]
+        cosines = self._tfidf_cosines(cand_list, job_list)
+        lsa_cosines = self._lsa_cosines(cand_list, job_list)
+        rows = [self._pair_features(c, j, float(cos), float(lsa))
+                for (c, j), cos, lsa in zip(pairs, cosines, lsa_cosines)]
         return np.asarray(rows, dtype=float)
 
     @staticmethod
-    def _pair_features(cand: Candidate, job: Job, tfidf_cosine: float) -> list[float]:
+    def _pair_features(cand: Candidate, job: Job, tfidf_cosine: float,
+                       lsa_cosine: float = 0.0) -> list[float]:
         written = set(cand.skills)
         canon = cand.canonical_skills
         canon_set = set(canon)
@@ -118,6 +161,7 @@ class FeatureBuilder:
             float(missing_core),
             jaccard,
             tfidf_cosine,
+            lsa_cosine,
             exp_gap,
             1.0 if exp_gap < 0 else 0.0,
             1.0 if exp_gap > 6 else 0.0,

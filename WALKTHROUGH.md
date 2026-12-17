@@ -34,19 +34,21 @@ good ML demo: there is a clear baseline to beat and clear failure modes.
   calibration, error slices, drift checks. With real click/apply data the
   same pipeline would train unchanged.
 
-## Features (17)
+## Features (18)
 
 Exact keyword overlap (the baseline signal), alias-aware core/nice coverage,
 proficiency-weighted coverage, missing-core count, Jaccard, TF-IDF cosine
-between candidate summary and job description, experience gap +
+between candidate summary and job description, LSA cosine (that TF-IDF
+matrix projected through a 30-component TruncatedSVD), experience gap +
 under/overqualified flags, domain match, degree gap, location fit, skill
 counts, title-token overlap.
 
 Leakage controls to name out loud:
 1. Split **by candidate** — the model is tested on people it never saw.
 2. TF-IDF vocabulary fit on **training texts only**, then frozen.
-3. Standardization inside the sklearn pipeline, fit on train only.
-4. Model selection on validation; test touched once, at the end.
+3. The SVD is fit on **training texts only**, then frozen — same rule.
+4. Standardization inside the sklearn pipeline, fit on train only.
+5. Model selection on validation; test touched once, at the end.
 
 Known weakness: jobs appear in multiple splits. That's realistic for ranking
 new candidates against a known catalog, and I list it as a limitation.
@@ -54,9 +56,12 @@ new candidates against a known catalog, and I list it as a limitation.
 ## Model choice
 
 Logistic regression vs histogram gradient boosting, selected on validation
-NDCG@10: 0.9130 vs 0.9124 — logistic regression won and is more interpretable.
-Largest standardized coefficients: proficiency-weighted core coverage (+3.47),
+NDCG@10: 0.9119 vs 0.9115 — logistic regression won and is more interpretable.
+Largest standardized coefficients: proficiency-weighted core coverage (+3.46),
 domain match (+1.44), experience gap (+1.07), nice-to-have coverage (+0.82).
+The LSA cosine earns a real but modest +0.26; plain TF-IDF cosine drops to
++0.05 once LSA is present — the latent projection carries most of what the
+raw text overlap was contributing.
 Exact keyword overlap actually gets a small negative weight once the
 alias-aware features are present — the model learned keywords alone mislead.
 
@@ -65,7 +70,7 @@ alias-aware features are present — the model learned keywords alone mislead.
 Metrics implemented from scratch (P@k, R@k, NDCG with exponential gain,
 ROC-AUC via Mann-Whitney ranks with tie handling, calibration bins + ECE),
 each unit-tested on hand-computed cases. Held-out test (130 unseen
-candidates, 5,200 pairs): NDCG@10 0.918 vs baseline 0.853, Precision@5 0.949
+candidates, 5,200 pairs): NDCG@10 0.917 vs baseline 0.853, Precision@5 0.946
 vs 0.895, ROC-AUC 0.981 vs 0.946, ECE 0.008. Calibration: the 0.9–1.0 bin
 predicts 0.982, observes 0.978 — probabilities mean what they say, which
 matters if a product thresholds on them.
@@ -74,9 +79,18 @@ matters if a product thresholds on them.
 
 - Unmapped synonyms: 477 test pairs, 20.1% of relevant ones missed at 0.5.
   Next step would be embeddings or a learned alias map.
+- **LSA did not fix that slice — say this before they find it.** I added an
+  LSA cosine (TF-IDF → TruncatedSVD, 30 components, train-only fit) as the
+  classic first embedding step. Headline NDCG was unchanged within noise
+  (0.917 vs 0.918) and the synonym miss rate stayed at 20.1%. Why: `golang`,
+  `py`, `tf` appear only in candidate summaries, never in job descriptions,
+  so no co-occurrence path links them to `go` / `python` / `tensorflow` for
+  LSA to learn. A pretrained sentence embedding could bring that outside
+  knowledge; a corpus-internal method cannot. Knowing *why* a technique
+  failed on your data is the interview answer.
 - Cross-domain: model averages 0.017 on pairs that are 2.1% relevant, vs
   baseline 0.105 — it learned fit, not just keywords.
-- 180 false negatives / 218 false positives at 0.5 on 5,200 pairs; threshold
+- 178 false negatives / 217 false positives at 0.5 on 5,200 pairs; threshold
   choice is a product decision (recall for candidates vs precision for
   recruiters), and ranking metrics matter more than the 0.5 cut.
 
@@ -90,8 +104,9 @@ matters if a product thresholds on them.
   always answer "which model, trained on what, how well did it do?"
 - Drift: PSI per feature between training distribution and a new batch;
   <0.1 stable, 0.1–0.25 moderate, >0.25 significant. Demo batch with ML/data
-  roles over-weighted ×4 flags `tfidf_cosine` at PSI 0.104 (moderate) first —
-  text mix shifts before structured features do.
+  roles over-weighted ×4 flags `lsa_cosine` at PSI 0.137 (moderate) first,
+  then `tfidf_cosine` at 0.104 — text mix shifts before structured
+  features do.
 - CI runs the test suite plus the full demo (train + evaluate + rank +
   drift) on every push.
 
@@ -105,15 +120,15 @@ plus a sweep of the decision threshold.
 
 What it found on the test split, and how to say it honestly:
 
-- Juniors (<2y) are selected at 0.309 / recall 0.866 vs seniors (5y+) at
-  0.466 / 0.938 — a 0.157 selection-rate gap. Say the next part out loud:
+- Juniors (<2y) are selected at 0.312 / recall 0.873 vs seniors (5y+) at
+  0.465 / 0.937 — a 0.154 selection-rate gap. Say the next part out loud:
   part of that gap is built into the ground truth (the labeling function
   rewards experience fit), so the slice check is measuring a real property
   of the data-generating process, not discovering discrimination. Its job
   is to make the effect visible and quantified.
-- Degree slices are tight (gap 0.046); domain gap is 0.201 (mobile lowest).
+- Degree slices are tight (gap 0.046); domain gap is 0.197 (mobile lowest).
 - Threshold sweep: at 0.3, recall 0.959 with 84 missed matches; at 0.7,
-  precision 0.937 but 326 missed. "0.5 is a product decision, not a
+  precision 0.937 but 329 missed. "0.5 is a product decision, not a
   default" is the interview line — candidates want recall, recruiters
   want precision.
 - **Never call this a fairness audit of protected groups.** The synthetic
@@ -123,14 +138,16 @@ What it found on the test split, and how to say it honestly:
 
 ## What I'd do next
 
-1. Sentence embeddings for skill/text similarity to close the synonym gap,
-   measured against the same harness.
+1. Pretrained sentence embeddings for skill/text similarity to close the
+   synonym gap, measured against the same harness (LSA baseline exists
+   and did not close it — see Error analysis).
 2. Learning-to-rank (pairwise) instead of pointwise classification.
 3. Real feedback data (clicks/applies) with position-bias correction.
 
 ## Numbers to have memorized
 
-26,000 pairs · 130 unseen test candidates · NDCG@10 0.918 vs 0.853 baseline ·
-ROC-AUC 0.981 vs 0.946 · ECE 0.008 · synonym slice miss rate 20.1% ·
-junior-vs-senior selection gap 0.157 · threshold 0.3 → FN 84 vs 0.7 → FN 326 ·
-17 features · PSI drift threshold 0.25.
+26,000 pairs · 130 unseen test candidates · NDCG@10 0.917 vs 0.853 baseline ·
+ROC-AUC 0.981 vs 0.946 · ECE 0.008 · synonym slice miss rate 20.1% (LSA did
+not move it — aliases are candidate-side only) ·
+junior-vs-senior selection gap 0.154 · threshold 0.3 → FN 84 vs 0.7 → FN 329 ·
+18 features · PSI drift threshold 0.25.

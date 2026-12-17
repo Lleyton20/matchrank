@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from matchrank.data import generate_dataset
 from matchrank.drift import drift_report, population_stability_index
+from matchrank.features import FEATURE_NAMES
 from matchrank.model import load_artifact, save_artifact, train_and_evaluate
 
 
@@ -65,10 +66,10 @@ def test_psi_rejects_empty():
 
 def test_drift_report_covers_all_features_sorted():
     rng = np.random.default_rng(1)
-    ref = rng.normal(size=(500, 17))
-    cur = rng.normal(loc=0.5, size=(500, 17))
+    ref = rng.normal(size=(500, len(FEATURE_NAMES)))
+    cur = rng.normal(loc=0.5, size=(500, len(FEATURE_NAMES)))
     rows = drift_report(ref, cur)
-    assert len(rows) == 17
+    assert len(rows) == len(FEATURE_NAMES)
     assert rows[0]["psi"] >= rows[-1]["psi"]
     assert all(r["status"] in ("stable", "moderate", "significant") for r in rows)
 

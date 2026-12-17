@@ -101,6 +101,48 @@ def test_tfidf_vocabulary_comes_from_training_texts_only():
     assert "unseenword" not in builder.vectorizer.vocabulary_
 
 
+def test_lsa_cosine_range_and_identical_texts():
+    cand, job = make_candidate(), make_job()
+    builder = FeatureBuilder().fit([cand], [job])
+    X = builder.transform_pairs([(cand, job)])
+    row = dict(zip(FEATURE_NAMES, X[0]))
+    assert -1.0 <= row["lsa_cosine"] <= 1.0
+    # A text compared with itself sits at the top of the cosine range.
+    same = FeatureBuilder().fit([cand], [job]).transform_pairs(
+        [(make_candidate(summary="python sql machine learning"),
+          make_job(description="python sql machine learning"))])
+    same_row = dict(zip(FEATURE_NAMES, same[0]))
+    assert same_row["lsa_cosine"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_lsa_is_deterministic_and_train_only():
+    ds = generate_dataset(seed=3, n_jobs=60, n_candidates=80, jobs_per_candidate=12)
+    train = ds.candidates[:40]
+    b1 = FeatureBuilder().fit(train, ds.jobs)
+    b2 = FeatureBuilder().fit(train, ds.jobs)
+    assert b1.svd is not None
+    # SVD was fit on the training vocabulary only.
+    assert b1.svd.components_.shape[1] == len(b1.vectorizer.vocabulary_)
+    pairs = [(ds.candidate_by_id()[p.candidate_id], ds.job_by_id()[p.job_id])
+             for p in ds.pairs[:50]]
+    X1, X2 = b1.transform_pairs(pairs), b2.transform_pairs(pairs)
+    assert np.allclose(X1, X2)
+    lsa = X1[:, FEATURE_NAMES.index("lsa_cosine")]
+    assert np.isfinite(lsa).all()
+    assert ((lsa >= -1.0) & (lsa <= 1.0)).all()
+
+
+def test_lsa_falls_back_when_corpus_too_small():
+    # One text total: no SVD can be fit; lsa_cosine is a constant 0.0
+    # instead of an error.
+    cand = make_candidate()
+    builder = FeatureBuilder().fit([cand], [])
+    assert builder.svd is None
+    X = builder.transform_pairs([(cand, make_job())])
+    row = dict(zip(FEATURE_NAMES, X[0]))
+    assert row["lsa_cosine"] == 0.0
+
+
 def test_baseline_is_exact_overlap_only():
     cand, job = make_candidate(), make_job()
     # written {python, ml, sklearn, sql} vs job skills incl. docker: 2 exact hits / 5

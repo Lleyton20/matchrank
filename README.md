@@ -26,27 +26,27 @@ Real output from that command (seed 42):
 Generated 420 jobs, 650 candidates, 26000 labeled pairs (seed 42, hash ee85b9fc0ee0…)
 
 Model selection on validation NDCG@10:
-  logistic_regression      NDCG@10 0.9130  ROC-AUC 0.9801 <- selected
-  hist_gradient_boosting   NDCG@10 0.9124  ROC-AUC 0.9815
+  logistic_regression      NDCG@10 0.9119  ROC-AUC 0.9801 <- selected
+  hist_gradient_boosting   NDCG@10 0.9115  ROC-AUC 0.9818
 
 Held-out test results (5200 pairs, 130 unseen candidates):
   metric            MatchRank   keyword baseline
-  Precision@5          0.9492             0.8954
+  Precision@5          0.9462             0.8954
   Precision@10         0.8962             0.8538
   Recall@10            0.6253             0.5840
-  NDCG@5               0.8982             0.8142
-  NDCG@10              0.9176             0.8530
-  ROC-AUC              0.9812             0.9465
-  Calibration ECE      0.0081
+  NDCG@5               0.8952             0.8142
+  NDCG@10              0.9174             0.8530
+  ROC-AUC              0.9811             0.9465
+  Calibration ECE      0.0085
 
 Slice check at threshold 0.5 (selection rate / recall by group):
-  junior (<2y)     sel 0.309  recall 0.866  pairs 1600
-  senior (5y+)     sel 0.466  recall 0.938  pairs 1880
+  junior (<2y)     sel 0.312  recall 0.873  pairs 1600
+  senior (5y+)     sel 0.465  recall 0.937  pairs 1880
   ...
 Threshold sweep (overall):
-  t=0.3  precision 0.845  recall 0.959  FPR 0.115  FN 84  FP 361
-  t=0.5  precision 0.896  recall 0.912  FPR 0.069  FN 180  FP 218
-  t=0.7  precision 0.937  recall 0.841  FPR 0.037  FN 326  FP 116
+  t=0.3  precision 0.845  recall 0.959  FPR 0.114  FN 84  FP 360
+  t=0.5  precision 0.896  recall 0.913  FPR 0.069  FN 178  FP 217
+  t=0.7  precision 0.937  recall 0.839  FPR 0.037  FN 329  FP 116
 
 Sample query — ML candidate (writes 'ml', 'sklearn', 'etl'):
   1. [0.999] Machine Learning Engineer @ Fernway (Chicago, IL)
@@ -54,6 +54,7 @@ Sample query — ML candidate (writes 'ml', 'sklearn', 'etl'):
   ...
 
 Drift check (new batch over-weights ML/data roles x4):
+  lsa_cosine                   PSI 0.137  moderate
   tfidf_cosine                 PSI 0.104  moderate
   title_token_overlap          PSI 0.030  stable
   ...
@@ -70,17 +71,17 @@ model, which also makes explanations defensible.
 
 | Metric | MatchRank | Keyword baseline |
 |---|---:|---:|
-| Precision@5 | **0.949** | 0.895 |
+| Precision@5 | **0.946** | 0.895 |
 | Precision@10 | **0.896** | 0.854 |
 | Recall@10 | **0.625** | 0.584 |
-| NDCG@5 | **0.898** | 0.814 |
-| NDCG@10 | **0.918** | 0.853 |
+| NDCG@5 | **0.895** | 0.814 |
+| NDCG@10 | **0.917** | 0.853 |
 | ROC-AUC | **0.981** | 0.946 |
 | Calibration (ECE) | **0.008** | — |
 
 Calibration is checked, not assumed: predicted probabilities track observed
 rates closely (e.g. the 0.9–1.0 bin predicts 0.982 and observes 0.978 across
-1,471 pairs; ECE 0.008 overall).
+1,465 pairs; ECE 0.008 overall).
 
 ### Error analysis (measured, not anecdotal)
 
@@ -88,10 +89,20 @@ rates closely (e.g. the 0.9–1.0 bin predicts 0.982 and observes 0.978 across
   needed core skill is written with an alias the canonicalizer doesn't know
   (`golang`, `py`, `tf`, `rn`, `k8`): the model misses 20.1% of the relevant
   ones at a 0.5 threshold. Fix path: expand the alias map / learn embeddings.
+- **LSA was tried against that slice — and did not fix it (measured).** The
+  pipeline now also computes an LSA cosine (TF-IDF → 30-component
+  TruncatedSVD, fit on training texts only). Headline ranking was unchanged
+  within noise (NDCG@10 0.917 vs 0.918 without it) and the synonym miss rate
+  stayed at 20.1%. The reason is structural: the unmapped aliases appear
+  only in candidate summaries, never in job descriptions, so there is no
+  co-occurrence bridge for LSA to learn them from. The feature is kept —
+  the model gives it a real positive weight (+0.26 standardized) and it
+  is the honest baseline a neural embedding would have to beat — but the
+  README does not claim it closed the gap. It didn't.
 - **Cross-domain pairs** (2,320): only 2.1% are relevant; the model scores
   them 0.017 on average vs the baseline's 0.105 — it has learned domain and
   experience fit, not just keywords.
-- At a 0.5 threshold overall: 180 false negatives and 218 false positives out
+- At a 0.5 threshold overall: 178 false negatives and 217 false positives out
   of 5,200 test pairs.
 
 ### Slice check + threshold analysis (measured on the same test split)
@@ -102,22 +113,22 @@ degree, experience band, and domain, and sweeps the decision threshold.
 Rates with an empty denominator report as undefined, never as 0.
 
 - **Experience is the widest slice gap.** At 0.5, juniors (<2y) are
-  selected at 0.309 with recall 0.866, vs seniors (5y+) at 0.466 / 0.938 —
-  a 0.157 selection-rate gap. Part of that gap is in the ground truth
+  selected at 0.312 with recall 0.873, vs seniors (5y+) at 0.465 / 0.937 —
+  a 0.154 selection-rate gap. Part of that gap is in the ground truth
   itself (the labeling function rewards experience and proficiency fit),
   which is exactly why the slice check exists: it makes the effect
   visible and quantified instead of hidden inside the overall NDCG.
   Degree slices are close (selection-rate gap 0.046, bachelor lowest,
-  PhD highest); candidate-domain gap is 0.201 (mobile lowest, ML highest).
+  PhD highest); candidate-domain gap is 0.197 (mobile lowest, ML highest).
 - **The 0.5 threshold is a choice, and now a measured one:**
 
   | Threshold | Precision | Recall | FPR | FN | FP |
   |---:|---:|---:|---:|---:|---:|
-  | 0.3 | 0.845 | 0.959 | 0.115 | 84 | 361 |
-  | 0.5 | 0.896 | 0.912 | 0.069 | 180 | 218 |
-  | 0.7 | 0.937 | 0.841 | 0.037 | 326 | 116 |
+  | 0.3 | 0.845 | 0.959 | 0.114 | 84 | 360 |
+  | 0.5 | 0.896 | 0.913 | 0.069 | 178 | 217 |
+  | 0.7 | 0.937 | 0.839 | 0.037 | 329 | 116 |
 
-  Lowering the threshold to 0.3 nearly halves missed matches (FN 180 → 84)
+  Lowering the threshold to 0.3 nearly halves missed matches (FN 178 → 84)
   at the cost of more false alarms — the right operating point depends on
   whether the product serves candidates (favor recall) or recruiters
   (favor precision). Full sweep (0.3–0.7) is in the demo output and in
@@ -148,12 +159,14 @@ flowchart LR
   the way real resumes do. Labels come from a documented ground-truth function
   (core-skill coverage weighted by proficiency, experience/domain/degree/
   location fit) plus Gaussian noise, graded 0–3.
-- **Features** (`features.py`) — 17 features: exact vs alias-aware skill
+- **Features** (`features.py`) — 18 features: exact vs alias-aware skill
   coverage, proficiency-weighted coverage, missing-core count, Jaccard,
   TF-IDF cosine between candidate summary and job description (1–2 grams,
-  sublinear TF), experience gap, domain/degree/location fit. Leakage
-  controls: splits are **by candidate**, TF-IDF is fit on training texts
-  only, scaling lives inside the sklearn pipeline.
+  sublinear TF), an LSA cosine (the same TF-IDF matrix projected through
+  a 30-component TruncatedSVD), experience gap, domain/degree/location
+  fit. Leakage controls: splits are **by candidate**, TF-IDF and the SVD
+  are fit on training texts only, scaling lives inside the sklearn
+  pipeline.
 - **Model** (`model.py`) — scikit-learn logistic regression (selected) vs
   histogram gradient boosting, chosen on validation NDCG@10. Artifact is
   versioned (`1.0.0+<data-hash>`) with `metadata.json`: training date, data
@@ -203,7 +216,7 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 | JD demand | Where it lives here |
 |---|---|
 | Python + scikit-learn modeling | Logistic regression & gradient boosting, selected on validation |
-| Feature engineering / NLP basics | TF-IDF text features + structured skill-overlap features |
+| Feature engineering / NLP basics | TF-IDF + LSA (SVD) text features + structured skill-overlap features, with the LSA result measured honestly against the synonym slice |
 | Train/validation/test discipline, leakage awareness | Candidate-group splits, train-only vectorizer/scaler |
 | Ranking & classification evaluation | P@k, R@k, NDCG, ROC-AUC, calibration/ECE, baseline comparison |
 | Error analysis | Measured failure slices (synonyms, cross-domain, underqualified) |
@@ -220,7 +233,9 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 - **Jobs repeat across splits** (candidates don't). Ranking new candidates
   against a known catalog is the intended use; cold-start jobs are untested.
 - **Alias map is hand-built** and incomplete by design — the synonym failure
-  slice above is the measured cost. Embeddings would be the next step.
+  slice above is the measured cost. LSA embeddings were added and measured
+  against that slice and did not move it (see Error analysis for why);
+  pretrained sentence embeddings are the remaining next step.
 - **Slice analysis is not a protected-class fairness audit.** Slices cover
   degree, experience band, and domain — the attributes synthetic data has.
   Real hiring tools need bias testing across protected groups before any
@@ -229,7 +244,8 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 
 ## Roadmap
 
-- Sentence-embedding features to close the synonym gap, evaluated the same way
+- Pretrained sentence-embedding features to close the synonym gap,
+  evaluated the same way (LSA baseline now exists and did not close it)
 - Learning-to-rank objective (pairwise/listwise) vs the current classifier
 - Docker packaging and a hosted demo
 
