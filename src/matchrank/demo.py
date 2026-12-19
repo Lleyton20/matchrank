@@ -42,6 +42,17 @@ def main() -> None:
               f"{report['baseline'][key]:>18.4f}")
     print(f"  {'Calibration ECE':<16} {report['test']['ece']:>10.4f}")
 
+    ltr = report["learning_to_rank"]
+    print(f"\nLearning-to-rank comparison (pairwise logistic ranker, "
+          f"{ltr['training_preference_pairs']} training preference pairs):")
+    print(f"  validation NDCG@10  pairwise {ltr['validation_metrics']['ndcg@10']:.4f}"
+          f"  vs pointwise {ltr['pointwise_validation_ndcg@10']:.4f}")
+    print(f"  test NDCG@10        pairwise {ltr['test_metrics']['ndcg@10']:.4f}"
+          f"  vs pointwise {ltr['pointwise_test_ndcg@10']:.4f}"
+          f"  vs keyword baseline {report['baseline']['ndcg@10']:.4f}")
+    print(f"  test Precision@10   pairwise {ltr['test_metrics']['precision@10']:.4f}"
+          f"  test ROC-AUC (squashed scores) {ltr['test_metrics']['roc_auc']:.4f}")
+
     fair = report["fairness"]
     print("\nSlice check at threshold 0.5 (selection rate / recall by group):")
     for grouping in ("by_degree", "by_experience_band"):

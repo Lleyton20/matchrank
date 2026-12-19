@@ -25,6 +25,7 @@ from .fairness import fairness_report
 from .metrics import (
     calibration_bins, expected_calibration_error, ranking_metrics, roc_auc,
 )
+from .ranking import PairwiseLogisticRanker
 
 ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "artifacts"
 
@@ -92,8 +93,37 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
     best_name = max(selection, key=lambda n: selection[n]["ndcg@10"])
     estimator = fitted[best_name]
 
+    # Learning-to-rank comparison: a pairwise ranker trained on
+    # within-candidate grade preferences (see ranking.py). It is
+    # evaluated on the same validation/test splits but does NOT replace
+    # the selected pointwise model in the served artifact — its scores
+    # are ranking scores, not calibrated probabilities.
+    ranker = PairwiseLogisticRanker().fit(
+        X["train"],
+        [r[2] for r in rows["train"]],
+        [r[0].candidate_id for r in rows["train"]],
+    )
+    ltr_validation = _evaluate(
+        rows["validation"],
+        ranker.predict_proba(X["validation"])[:, 1])
+    ltr_test_scores = ranker.predict_proba(X["test"])[:, 1]
+    ltr_test = _evaluate(rows["test"], ltr_test_scores)
+    learning_to_rank = {
+        "algorithm": "pairwise_logistic_ranker",
+        "training_preference_pairs": ranker.n_training_pairs_,
+        "validation_metrics": ltr_validation,
+        "test_metrics": ltr_test,
+        "pointwise_selected_model": best_name,
+        "pointwise_validation_ndcg@10": selection[best_name]["ndcg@10"],
+        "pointwise_test_ndcg@10": None,  # filled below, after test eval
+        "note": ("Pairwise scores are ranking scores; the sigmoid-squashed "
+                 "values used for ROC-AUC here are not calibrated "
+                 "probabilities."),
+    }
+
     test_scores = estimator.predict_proba(X["test"])[:, 1]
     test_metrics = _evaluate(rows["test"], test_scores)
+    learning_to_rank["pointwise_test_ndcg@10"] = test_metrics["ndcg@10"]
     test_labels = [r[3] for r in rows["test"]]
     test_metrics["ece"] = expected_calibration_error(
         test_labels, [float(s) for s in test_scores])
@@ -124,6 +154,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
             ("by_degree", "by_experience_band", "by_candidate_domain", "gaps")
         },
         "threshold_sweep": slices["threshold_sweep"],
+        "learning_to_rank": learning_to_rank,
     }
     model = TrainedModel(estimator=estimator, feature_builder=builder,
                          metadata=metadata)
@@ -136,6 +167,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "error_analysis": error_analysis(ds, rows["test"], test_scores,
                                          baseline_scores),
         "fairness": slices,
+        "learning_to_rank": learning_to_rank,
     }
     return model, report
 

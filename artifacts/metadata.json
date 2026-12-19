@@ -2,7 +2,7 @@
   "model_name": "matchrank",
   "model_version": "1.0.0+ee85b9fc",
   "algorithm": "logistic_regression",
-  "trained_at_utc": "2026-12-17T11:55:27+00:00",
+  "trained_at_utc": "2026-12-19T08:52:58+00:00",
   "dataset_seed": 42,
   "data_hash": "ee85b9fc0ee0750f4a947ed0917475268096404131f7883968e9403d5d8a00c5",
   "data_note": "Synthetic data; labels from a transparent ground-truth function + noise.",
@@ -476,5 +476,37 @@
       "false_negatives": 329,
       "false_positives": 116
     }
-  ]
+  ],
+  "learning_to_rank": {
+    "algorithm": "pairwise_logistic_ranker",
+    "training_preference_pairs": 77944,
+    "validation_metrics": {
+      "precision@5": 0.9384615384615382,
+      "recall@5": 0.33711856840590526,
+      "ndcg@5": 0.9017057748515087,
+      "precision@10": 0.8976923076923077,
+      "recall@10": 0.6231561485899193,
+      "ndcg@10": 0.9146001804794692,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9802045609152535,
+      "positive_rate": 0.38826923076923076,
+      "pairs": 5200.0
+    },
+    "test_metrics": {
+      "precision@5": 0.9492307692307692,
+      "recall@5": 0.34701712104361027,
+      "ndcg@5": 0.8953449768590864,
+      "precision@10": 0.8961538461538466,
+      "recall@10": 0.6254733596728066,
+      "ndcg@10": 0.916776603277811,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9813824238557747,
+      "positive_rate": 0.39403846153846156,
+      "pairs": 5200.0
+    },
+    "pointwise_selected_model": "logistic_regression",
+    "pointwise_validation_ndcg@10": 0.9119193213533717,
+    "pointwise_test_ndcg@10": 0.9173807530897367,
+    "note": "Pairwise scores are ranking scores; the sigmoid-squashed values used for ROC-AUC here are not calibrated probabilities."
+  }
 }

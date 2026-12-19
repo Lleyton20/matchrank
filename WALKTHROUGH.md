@@ -136,12 +136,31 @@ What it found on the test split, and how to say it honestly:
   a real hiring system would need protected-group testing first, and the
   README says this demo must not be used for real hiring decisions.
 
+## Learning-to-rank comparison (added later)
+
+The pointwise models score each pair alone; ranking is the actual task,
+so I built the pairwise version in `ranking.py`: for each candidate,
+a higher-graded job minus a lower-graded job is a positive training
+example, its mirror image is the negative, pairs are capped at 200 per
+candidate (77,944 preference pairs from the training split), and a
+no-intercept logistic model learns weights scored as `w · x`.
+
+Say the result plainly: **a near-tie.** Validation NDCG@10 0.915 vs the
+pointwise model's 0.912; test NDCG@10 0.917 vs 0.917 (pairwise 0.9168,
+pointwise 0.9174), Precision@10 identical at 0.896. Why: the labels come
+from a per-pair ground-truth function, so there is little cross-pair
+structure for a pairwise loss to exploit. The ranker stays a measured
+comparison in `metadata.json`, not the served model — its scores are
+ranking scores, and the sigmoid squash used for ROC-AUC is not a
+calibrated probability. Swapping in a tie would trade calibration for
+nothing; knowing when *not* to swap is the interview answer.
+
 ## What I'd do next
 
 1. Pretrained sentence embeddings for skill/text similarity to close the
    synonym gap, measured against the same harness (LSA baseline exists
    and did not close it — see Error analysis).
-2. Learning-to-rank (pairwise) instead of pointwise classification.
+2. A listwise objective vs the pairwise ranker now measured above.
 3. Real feedback data (clicks/applies) with position-bias correction.
 
 ## Numbers to have memorized
@@ -150,4 +169,6 @@ What it found on the test split, and how to say it honestly:
 ROC-AUC 0.981 vs 0.946 · ECE 0.008 · synonym slice miss rate 20.1% (LSA did
 not move it — aliases are candidate-side only) ·
 junior-vs-senior selection gap 0.154 · threshold 0.3 → FN 84 vs 0.7 → FN 329 ·
-18 features · PSI drift threshold 0.25.
+18 features · PSI drift threshold 0.25 · pairwise LTR: 77,944 preference
+pairs, validation NDCG 0.915 / test 0.917 — a near-tie with pointwise, so
+the pointwise model stays served.
