@@ -212,6 +212,26 @@ PYTHONPATH=src .venv/bin/uvicorn matchrank.api:app --reload   # serve on :8000
 .venv/bin/python -m pytest -q                          # test suite
 ```
 
+Or with Docker (no local Python setup needed):
+
+```bash
+docker compose up --build        # serves the API on :8000
+curl localhost:8000/health       # {"status":"ok"}
+curl localhost:8000/model-info   # version, data hash, held-out test metrics
+```
+
+The image is pinned `python:3.12-slim`, runs as a non-root user, carries a
+`/health` HEALTHCHECK, and bakes in no secrets (the service has none). The
+trained artifact (`*.pkl`) is not committed to git, so the container does
+not assume one: the API trains the default seeded model on first use, or
+you can mount a locally trained `artifacts/` directory over `/app/artifacts`
+(read-only volume shown, commented, in `docker-compose.yml`). Packaging is
+covered by tests asserting the pinned base, non-root user, healthcheck
+target, and no-secrets properties. Honest limit: no Docker daemon exists in
+the build environment this was written in, so `docker compose up` was
+validated statically (packaging tests + Compose YAML parse) plus the full
+Python test/demo suite — the first run on a Docker machine is the live proof.
+
 Example request:
 
 ```bash
@@ -235,6 +255,7 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 | Responsible ML: slice fairness + threshold analysis | Per-group rates/gaps by degree, experience, domain; threshold sweep with FN/FP costs (not a protected-class audit — synthetic data has none) |
 | Model serving / APIs | FastAPI `/match` with explanations and input validation |
 | MLOps basics | Versioned artifacts, metadata (data hash, metrics), drift detection (PSI), CI |
+| Containers / deployment | Pinned non-root Docker image + one-command Compose stack serving the API, healthchecked, packaging covered by tests |
 | Testing | Unit tests for metrics (hand-computed), features, API contract, drift |
 
 ### Learning-to-rank comparison (measured, same held-out test split)
@@ -285,7 +306,7 @@ the served model for a tie would trade calibration for nothing.
 - Pretrained sentence-embedding features to close the synonym gap,
   evaluated the same way (LSA baseline now exists and did not close it)
 - Listwise learning-to-rank vs the pairwise ranker now measured above
-- Docker packaging and a hosted demo
+- A hosted demo (Docker packaging shipped 2026-12-20; hosting still needs a host)
 
 ## License
 

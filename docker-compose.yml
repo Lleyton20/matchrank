@@ -1,0 +1,19 @@
+# One-command MatchRank demo: docker compose up --build
+# Then: curl localhost:8000/health  and  curl localhost:8000/model-info
+# No secrets are needed or baked in; the service has no credentials.
+services:
+  matchrank:
+    build: .
+    image: matchrank:latest
+    ports:
+      - "8000:8000"
+    # Uncomment to serve a locally trained artifact instead of training
+    # the default seeded model on first use:
+    # volumes:
+    #   - ./artifacts:/app/artifacts:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3

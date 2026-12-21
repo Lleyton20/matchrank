@@ -155,6 +155,20 @@ ranking scores, and the sigmoid squash used for ROC-AUC is not a
 calibrated probability. Swapping in a tie would trade calibration for
 nothing; knowing when *not* to swap is the interview answer.
 
+## Docker packaging (added 2026-12-20)
+
+`docker compose up --build` serves the API on :8000 from a pinned
+`python:3.12-slim` image running as a non-root user, with a HEALTHCHECK on
+the real `/health` route and no secrets baked in. The interview point:
+the trained `.pkl` is gitignored, so the image deliberately does not copy
+one in — the API trains the default seeded model on first use (its
+documented behaviour), or a locally trained `artifacts/` directory can be
+mounted read-only over `/app/artifacts`. Packaging properties (pinned
+base, non-root, healthcheck, no secrets, no assumed artifact) are asserted
+by 8 tests in `tests/test_packaging.py`. Honest limit: the build sandbox
+has no Docker daemon, so the image build was validated statically, not
+executed — say that plainly if asked.
+
 ## What I'd do next
 
 1. Pretrained sentence embeddings for skill/text similarity to close the
