@@ -53,6 +53,17 @@ def main() -> None:
     print(f"  test Precision@10   pairwise {ltr['test_metrics']['precision@10']:.4f}"
           f"  test ROC-AUC (squashed scores) {ltr['test_metrics']['roc_auc']:.4f}")
 
+    lw = report["listwise_ranking"]
+    print(f"\nListwise comparison (ListNet ranker, {lw['training_groups']} "
+          f"training lists, loss {lw['initial_loss']:.4f} -> {lw['final_loss']:.4f}):")
+    print(f"  validation NDCG@10  listwise {lw['validation_metrics']['ndcg@10']:.4f}"
+          f"  vs pointwise {lw['pointwise_validation_ndcg@10']:.4f}")
+    print(f"  test NDCG@10        listwise {lw['test_metrics']['ndcg@10']:.4f}"
+          f"  vs pointwise {lw['pointwise_test_ndcg@10']:.4f}"
+          f"  vs keyword baseline {report['baseline']['ndcg@10']:.4f}")
+    print(f"  test Precision@10   listwise {lw['test_metrics']['precision@10']:.4f}"
+          f"  test ROC-AUC (squashed scores) {lw['test_metrics']['roc_auc']:.4f}")
+
     fair = report["fairness"]
     print("\nSlice check at threshold 0.5 (selection rate / recall by group):")
     for grouping in ("by_degree", "by_experience_band"):

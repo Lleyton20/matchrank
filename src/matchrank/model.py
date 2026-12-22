@@ -25,7 +25,7 @@ from .fairness import fairness_report
 from .metrics import (
     calibration_bins, expected_calibration_error, ranking_metrics, roc_auc,
 )
-from .ranking import PairwiseLogisticRanker
+from .ranking import ListwiseRanker, PairwiseLogisticRanker
 
 ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "artifacts"
 
@@ -121,9 +121,36 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
                  "probabilities."),
     }
 
+    # Listwise comparison: a ListNet ranker trained on each candidate's
+    # whole list at once (see ranking.py). Also a comparison only — it
+    # does NOT replace the served pointwise model.
+    listwise = ListwiseRanker().fit(
+        X["train"],
+        [r[2] for r in rows["train"]],
+        [r[0].candidate_id for r in rows["train"]],
+    )
+    listwise_ranking = {
+        "algorithm": "listnet_listwise_ranker",
+        "training_groups": listwise.n_groups_,
+        "initial_loss": listwise.initial_loss_,
+        "final_loss": listwise.final_loss_,
+        "validation_metrics": _evaluate(
+            rows["validation"],
+            listwise.predict_proba(X["validation"])[:, 1]),
+        "test_metrics": _evaluate(
+            rows["test"], listwise.predict_proba(X["test"])[:, 1]),
+        "pointwise_selected_model": best_name,
+        "pointwise_validation_ndcg@10": selection[best_name]["ndcg@10"],
+        "pointwise_test_ndcg@10": None,  # filled below, after test eval
+        "note": ("Listwise scores are ranking scores; the sigmoid-squashed "
+                 "values used for ROC-AUC here are not calibrated "
+                 "probabilities."),
+    }
+
     test_scores = estimator.predict_proba(X["test"])[:, 1]
     test_metrics = _evaluate(rows["test"], test_scores)
     learning_to_rank["pointwise_test_ndcg@10"] = test_metrics["ndcg@10"]
+    listwise_ranking["pointwise_test_ndcg@10"] = test_metrics["ndcg@10"]
     test_labels = [r[3] for r in rows["test"]]
     test_metrics["ece"] = expected_calibration_error(
         test_labels, [float(s) for s in test_scores])
@@ -155,6 +182,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         },
         "threshold_sweep": slices["threshold_sweep"],
         "learning_to_rank": learning_to_rank,
+        "listwise_ranking": listwise_ranking,
     }
     model = TrainedModel(estimator=estimator, feature_builder=builder,
                          metadata=metadata)
@@ -168,6 +196,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
                                          baseline_scores),
         "fairness": slices,
         "learning_to_rank": learning_to_rank,
+        "listwise_ranking": listwise_ranking,
     }
     return model, report
 

@@ -2,7 +2,7 @@
   "model_name": "matchrank",
   "model_version": "1.0.0+ee85b9fc",
   "algorithm": "logistic_regression",
-  "trained_at_utc": "2026-12-19T08:52:58+00:00",
+  "trained_at_utc": "2026-12-22T21:53:55+00:00",
   "dataset_seed": 42,
   "data_hash": "ee85b9fc0ee0750f4a947ed0917475268096404131f7883968e9403d5d8a00c5",
   "data_note": "Synthetic data; labels from a transparent ground-truth function + noise.",
@@ -508,5 +508,39 @@
     "pointwise_validation_ndcg@10": 0.9119193213533717,
     "pointwise_test_ndcg@10": 0.9173807530897367,
     "note": "Pairwise scores are ranking scores; the sigmoid-squashed values used for ROC-AUC here are not calibrated probabilities."
+  },
+  "listwise_ranking": {
+    "algorithm": "listnet_listwise_ranker",
+    "training_groups": 390,
+    "initial_loss": 3.688879454113931,
+    "final_loss": 3.404941964203003,
+    "validation_metrics": {
+      "precision@5": 0.9338461538461537,
+      "recall@5": 0.3345948539635861,
+      "ndcg@5": 0.8989813128720042,
+      "precision@10": 0.8900000000000002,
+      "recall@10": 0.617477876999775,
+      "ndcg@10": 0.9118369336893182,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9741109257713464,
+      "positive_rate": 0.38826923076923076,
+      "pairs": 5200.0
+    },
+    "test_metrics": {
+      "precision@5": 0.946153846153846,
+      "recall@5": 0.34762151664800583,
+      "ndcg@5": 0.8866645398332089,
+      "precision@10": 0.8953846153846157,
+      "recall@10": 0.6245438794540288,
+      "ndcg@10": 0.9120046479802613,
+      "candidates_scored": 130.0,
+      "roc_auc": 0.9762749328224604,
+      "positive_rate": 0.39403846153846156,
+      "pairs": 5200.0
+    },
+    "pointwise_selected_model": "logistic_regression",
+    "pointwise_validation_ndcg@10": 0.9119193213533717,
+    "pointwise_test_ndcg@10": 0.9173807530897367,
+    "note": "Listwise scores are ranking scores; the sigmoid-squashed values used for ROC-AUC here are not calibrated probabilities."
   }
 }

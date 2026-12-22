@@ -44,6 +44,11 @@ Learning-to-rank comparison (pairwise logistic ranker, 77944 training preference
   test NDCG@10        pairwise 0.9168  vs pointwise 0.9174  vs keyword baseline 0.8530
   test Precision@10   pairwise 0.8962  test ROC-AUC (squashed scores) 0.9814
 
+Listwise comparison (ListNet ranker, 390 training lists, loss 3.6889 -> 3.4049):
+  validation NDCG@10  listwise 0.9118  vs pointwise 0.9119
+  test NDCG@10        listwise 0.9120  vs pointwise 0.9174  vs keyword baseline 0.8530
+  test Precision@10   listwise 0.8954  test ROC-AUC (squashed scores) 0.9763
+
 Slice check at threshold 0.5 (selection rate / recall by group):
   junior (<2y)     sel 0.312  recall 0.873  pairs 1600
   senior (5y+)     sel 0.465  recall 0.937  pairs 1880
@@ -187,12 +192,15 @@ flowchart LR
   first use if no artifact exists, so it runs from a clean checkout.
 - **Drift** (`drift.py`) — Population Stability Index per feature between
   training pairs and a new batch, with stable/moderate/significant bands.
-- **Learning-to-rank comparison** (`ranking.py`) — a pairwise logistic
+- **Learning-to-rank comparisons** (`ranking.py`) — a pairwise logistic
   ranker trained on within-candidate grade preferences (feature
   differences, mirrored both directions, capped per candidate), scored
-  as `w · x` and evaluated on the same splits as the pointwise models.
-  It is a comparison, not the served model: its scores are ranking
-  scores, not calibrated probabilities.
+  as `w · x`, and a listwise ListNet ranker trained on each candidate's
+  whole list at once (softmax over grades vs softmax over scores,
+  cross-entropy minimised by from-scratch gradient descent). Both are
+  evaluated on the same splits as the pointwise models and are
+  comparisons, not the served model: their scores are ranking scores,
+  not calibrated probabilities.
 - **Slice + threshold analysis** (`fairness.py`) — per-group selection
   rate, precision, recall/TPR, FPR and max−min gaps by degree, experience
   band, and candidate domain, plus a threshold sweep (precision/recall/
@@ -250,7 +258,7 @@ curl -X POST localhost:8000/match -H 'Content-Type: application/json' -d '{
 | Feature engineering / NLP basics | TF-IDF + LSA (SVD) text features + structured skill-overlap features, with the LSA result measured honestly against the synonym slice |
 | Train/validation/test discipline, leakage awareness | Candidate-group splits, train-only vectorizer/scaler |
 | Ranking & classification evaluation | P@k, R@k, NDCG, ROC-AUC, calibration/ECE, baseline comparison |
-| Learning-to-rank | Pairwise logistic ranker on within-candidate preferences, measured against the pointwise models on validation + test NDCG (near-tie, reported honestly) |
+| Learning-to-rank | Pairwise logistic ranker on within-candidate preferences and a listwise ListNet ranker on whole lists, both measured against the pointwise models on validation + test NDCG (neither beats it, reported honestly) |
 | Error analysis | Measured failure slices (synonyms, cross-domain, underqualified) |
 | Responsible ML: slice fairness + threshold analysis | Per-group rates/gaps by degree, experience, domain; threshold sweep with FN/FP costs (not a protected-class audit — synthetic data has none) |
 | Model serving / APIs | FastAPI `/match` with explanations and input validation |
@@ -284,6 +292,29 @@ measured comparison in `metadata.json` (`learning_to_rank`), not the
 served model — its scores are not calibrated probabilities, and swapping
 the served model for a tie would trade calibration for nothing.
 
+### Listwise comparison (measured, same held-out test split)
+
+The listwise alternative optimises each candidate's whole list at once:
+ListNet turns the grades into a target distribution (softmax over
+grades) and the model's scores into a predicted distribution (softmax
+over scores), and gradient descent — implemented from scratch with
+NumPy, full-batch, deterministic from zero weights — minimises the
+cross-entropy between them over 390 training lists (loss 3.689 → 3.405).
+
+| Model | Validation NDCG@10 | Test NDCG@10 | Test Precision@10 |
+|---|---:|---:|---:|
+| Listwise ListNet ranker | 0.912 | 0.912 | 0.895 |
+| Pointwise logistic regression (served) | 0.912 | **0.917** | 0.896 |
+| Keyword baseline | — | 0.853 | 0.854 |
+
+The honest read: the listwise model ties the pointwise model on
+validation (0.9118 vs 0.9119) and lands 0.005 below it on test — it
+comfortably beats the keyword baseline but does not beat the served
+model, for the same structural reason as the pairwise result: per-pair
+ground-truth labels leave little whole-list structure for a listwise
+loss to exploit. It stays a measured comparison in `metadata.json`
+(`listwise_ranking`), not the served model.
+
 ## Limitations
 
 - **Synthetic data.** Labels come from a known function, so absolute metrics
@@ -305,7 +336,6 @@ the served model for a tie would trade calibration for nothing.
 
 - Pretrained sentence-embedding features to close the synonym gap,
   evaluated the same way (LSA baseline now exists and did not close it)
-- Listwise learning-to-rank vs the pairwise ranker now measured above
 - A hosted demo (Docker packaging shipped 2026-12-20; hosting still needs a host)
 
 ## License

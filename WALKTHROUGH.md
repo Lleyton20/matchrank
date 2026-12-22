@@ -155,6 +155,27 @@ ranking scores, and the sigmoid squash used for ROC-AUC is not a
 calibrated probability. Swapping in a tie would trade calibration for
 nothing; knowing when *not* to swap is the interview answer.
 
+## Listwise comparison (added later)
+
+Pairwise looks at two jobs at a time; listwise looks at a candidate's
+whole list. I added a ListNet ranker in `ranking.py`: grades become a
+target distribution (softmax over grades), scores become a predicted
+distribution (softmax over scores), and full-batch gradient descent —
+written from scratch with NumPy, weights starting at zero, so it is
+fully deterministic — minimises the cross-entropy over 390 training
+lists (loss 3.689 → 3.405).
+
+Say the result plainly: **it does not beat the served model.**
+Validation NDCG@10 0.9118 vs pointwise 0.9119 — a tie — and test
+0.9120 vs 0.9174, Precision@10 0.895 vs 0.896. It beats the keyword
+baseline (0.853) easily. The explanation is the same as the pairwise
+one: labels come from a per-pair ground-truth function, so there is
+little whole-list structure for a listwise loss to exploit. Three
+ranking objectives have now been measured on the same splits and the
+simple pointwise model still wins — that is a finding, not a failure,
+and the listwise ranker stays a comparison in `metadata.json`
+(`listwise_ranking`), not the served model.
+
 ## Docker packaging (added 2026-12-20)
 
 `docker compose up --build` serves the API on :8000 from a pinned
@@ -174,8 +195,7 @@ executed — say that plainly if asked.
 1. Pretrained sentence embeddings for skill/text similarity to close the
    synonym gap, measured against the same harness (LSA baseline exists
    and did not close it — see Error analysis).
-2. A listwise objective vs the pairwise ranker now measured above.
-3. Real feedback data (clicks/applies) with position-bias correction.
+2. Real feedback data (clicks/applies) with position-bias correction.
 
 ## Numbers to have memorized
 
@@ -185,4 +205,6 @@ not move it — aliases are candidate-side only) ·
 junior-vs-senior selection gap 0.154 · threshold 0.3 → FN 84 vs 0.7 → FN 329 ·
 18 features · PSI drift threshold 0.25 · pairwise LTR: 77,944 preference
 pairs, validation NDCG 0.915 / test 0.917 — a near-tie with pointwise, so
-the pointwise model stays served.
+the pointwise model stays served · listwise ListNet: 390 training lists,
+loss 3.689 → 3.405, validation NDCG 0.912 / test 0.912 — ties validation,
+below pointwise on test, so it also stays a comparison.
