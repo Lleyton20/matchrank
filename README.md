@@ -49,6 +49,11 @@ Listwise comparison (ListNet ranker, 390 training lists, loss 3.6889 -> 3.4049):
   test NDCG@10        listwise 0.9120  vs pointwise 0.9174  vs keyword baseline 0.8530
   test Precision@10   listwise 0.8954  test ROC-AUC (squashed scores) 0.9763
 
+Cold-start jobs (retrain without 84 of 420 jobs — no training pair, no TF-IDF/LSA fit text from them):
+  test NDCG@10  seen jobs 0.9300  vs cold jobs 0.9711  vs cold keyword baseline 0.9329
+  test pairs    seen 4179  cold 1021  NDCG@10 gap (seen - cold) -0.0411
+  test ROC-AUC  seen jobs 0.9830  vs cold jobs 0.9721  (pair-level, list-length independent — the cleaner comparison)
+
 Slice check at threshold 0.5 (selection rate / recall by group):
   junior (<2y)     sel 0.312  recall 0.873  pairs 1600
   senior (5y+)     sel 0.465  recall 0.937  pairs 1880
@@ -201,6 +206,11 @@ flowchart LR
   evaluated on the same splits as the pointwise models and are
   comparisons, not the served model: their scores are ranking scores,
   not calibrated probabilities.
+- **Cold-start evaluation** (`coldstart.py`) — a deterministic 20%
+  job holdout: the model class is retrained with no training pair and
+  no TF-IDF/LSA fit text from the held-out jobs, then the same test
+  candidates are scored on seen vs cold jobs (ROC-AUC 0.983 vs 0.972).
+  Stored in `metadata.json` and printed by the demo.
 - **Slice + threshold analysis** (`fairness.py`) — per-group selection
   rate, precision, recall/TPR, FPR and max−min gaps by degree, experience
   band, and candidate domain, plus a threshold sweep (precision/recall/
@@ -315,13 +325,43 @@ ground-truth labels leave little whole-list structure for a listwise
 loss to exploit. It stays a measured comparison in `metadata.json`
 (`listwise_ranking`), not the served model.
 
+### Cold-start jobs (measured: new postings the model never trained on)
+
+The main split is by candidate, so jobs repeat across splits. Real
+catalogs grow, so `coldstart.py` measures the other direction: 84 of
+420 jobs (20%, deterministic split) are held out completely — no
+training pair involves them and the TF-IDF/LSA fit never sees their
+descriptions — the logistic-regression pipeline is retrained on seen
+jobs only (12,457 training pairs), and the same 130 test candidates are
+scored on seen-job pairs (4,179) and cold-job pairs (1,021).
+
+| Test subset | NDCG@10 | ROC-AUC |
+|---|---:|---:|
+| Seen jobs (retrain) | 0.930 | 0.983 |
+| **Cold jobs (never trained on)** | 0.971 | 0.972 |
+| Cold jobs, keyword baseline | 0.933 | 0.935 |
+
+Read the ROC-AUC column, not the NDCG column: each candidate's cold
+list is short (~8 pairs vs ~32 seen), which inflates @10 ranking
+metrics on the cold side. ROC-AUC is pair-level and list-length
+independent, and it shows a small, real cold-start cost — 0.972 vs
+0.983 (−0.011) — while still beating the keyword baseline on cold jobs
+(0.935). Cold jobs here are new postings from the same role templates,
+so this measures catalog growth within known role types, not wholly
+new kinds of jobs. The served artifact still trains on the full
+catalog; this lives in `metadata.json` (`cold_start_jobs`) as a
+measured evaluation only.
+
 ## Limitations
 
 - **Synthetic data.** Labels come from a known function, so absolute metrics
   are optimistic. The value is the end-to-end system and honest evaluation
   methodology, not the headline numbers.
-- **Jobs repeat across splits** (candidates don't). Ranking new candidates
-  against a known catalog is the intended use; cold-start jobs are untested.
+- **Jobs repeat across splits** (candidates don't) in the main evaluation.
+  Cold-start jobs are now measured separately (see above): a retrain that
+  never sees 20% of jobs loses 0.011 ROC-AUC on them (0.972 vs 0.983) —
+  but those cold jobs come from the same role templates, so wholly new
+  kinds of jobs remain untested.
 - **Alias map is hand-built** and incomplete by design — the synonym failure
   slice above is the measured cost. LSA embeddings were added and measured
   against that slice and did not move it (see Error analysis for why);

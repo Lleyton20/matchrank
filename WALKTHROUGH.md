@@ -51,7 +51,9 @@ Leakage controls to name out loud:
 5. Model selection on validation; test touched once, at the end.
 
 Known weakness: jobs appear in multiple splits. That's realistic for ranking
-new candidates against a known catalog, and I list it as a limitation.
+new candidates against a known catalog, and I list it as a limitation — and
+the cold-start evaluation (below) now measures the held-out-job direction
+separately instead of leaving it untested.
 
 ## Model choice
 
@@ -176,6 +178,30 @@ simple pointwise model still wins — that is a finding, not a failure,
 and the listwise ranker stays a comparison in `metadata.json`
 (`listwise_ranking`), not the served model.
 
+## Cold-start jobs (added later)
+
+The main split is by candidate, so an interviewer can fairly ask:
+"your jobs repeat across splits — what happens with a posting the
+model never saw?" Now there is a measured answer. `coldstart.py`
+holds out 84 of 420 jobs deterministically: no training pair touches
+them and the TF-IDF/LSA fit never sees their descriptions (that second
+part matters — otherwise the text features leak the held-out catalog).
+The logistic-regression pipeline retrains on seen jobs only (12,457
+training pairs) and the same 130 test candidates are scored on
+seen-job pairs (4,179) and cold-job pairs (1,021).
+
+Say the result with the caveat first: **compare ROC-AUC, not NDCG.**
+Each candidate's cold list is only ~8 pairs (vs ~32 seen), which
+inflates @10 metrics on the cold side — cold NDCG@10 reads 0.971 vs
+seen 0.930 for that reason alone. ROC-AUC is pair-level and doesn't
+care about list length: seen 0.983 vs cold 0.972, a small real cost of
+−0.011, and cold still beats the keyword baseline's 0.935 AUC. Also
+say the scope plainly: cold jobs are new postings from the same role
+templates — catalog growth within known role types, not wholly new
+kinds of jobs. The served model still trains on the full catalog; this
+is an evaluation in `metadata.json` (`cold_start_jobs`), not a second
+model.
+
 ## Docker packaging (added 2026-12-20)
 
 `docker compose up --build` serves the API on :8000 from a pinned
@@ -207,4 +233,7 @@ junior-vs-senior selection gap 0.154 · threshold 0.3 → FN 84 vs 0.7 → FN 32
 pairs, validation NDCG 0.915 / test 0.917 — a near-tie with pointwise, so
 the pointwise model stays served · listwise ListNet: 390 training lists,
 loss 3.689 → 3.405, validation NDCG 0.912 / test 0.912 — ties validation,
-below pointwise on test, so it also stays a comparison.
+below pointwise on test, so it also stays a comparison · cold-start jobs:
+84 of 420 jobs held out of training and the TF-IDF/LSA fit entirely,
+ROC-AUC 0.972 on cold jobs vs 0.983 on seen (compare AUC, not NDCG —
+cold lists are ~8 pairs long and that inflates @10 metrics).

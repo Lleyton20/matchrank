@@ -64,6 +64,20 @@ def main() -> None:
     print(f"  test Precision@10   listwise {lw['test_metrics']['precision@10']:.4f}"
           f"  test ROC-AUC (squashed scores) {lw['test_metrics']['roc_auc']:.4f}")
 
+    cs = report["cold_start"]
+    print(f"\nCold-start jobs (retrain without {cs['n_jobs_held_out']} of "
+          f"{cs['n_jobs_seen'] + cs['n_jobs_held_out']} jobs — no training "
+          f"pair, no TF-IDF/LSA fit text from them):")
+    print(f"  test NDCG@10  seen jobs {cs['seen_job_test_metrics']['ndcg@10']:.4f}"
+          f"  vs cold jobs {cs['cold_job_test_metrics']['ndcg@10']:.4f}"
+          f"  vs cold keyword baseline {cs['cold_job_baseline_metrics']['ndcg@10']:.4f}")
+    print(f"  test pairs    seen {int(cs['seen_job_test_metrics']['pairs'])}"
+          f"  cold {int(cs['cold_job_test_metrics']['pairs'])}"
+          f"  NDCG@10 gap (seen - cold) {cs['ndcg@10_gap_seen_minus_cold']:+.4f}")
+    print(f"  test ROC-AUC  seen jobs {cs['seen_job_test_metrics']['roc_auc']:.4f}"
+          f"  vs cold jobs {cs['cold_job_test_metrics']['roc_auc']:.4f}"
+          f"  (pair-level, list-length independent — the cleaner comparison)")
+
     fair = report["fairness"]
     print("\nSlice check at threshold 0.5 (selection rate / recall by group):")
     for grouping in ("by_degree", "by_experience_band"):

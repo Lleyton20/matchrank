@@ -21,6 +21,7 @@ from .features import (
     FEATURE_NAMES, FeatureBuilder, baseline_score, pairs_for_split,
     split_candidates,
 )
+from .coldstart import cold_start_evaluation
 from .fairness import fairness_report
 from .metrics import (
     calibration_bins, expected_calibration_error, ranking_metrics, roc_auc,
@@ -157,6 +158,11 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
     baseline_scores = np.array([baseline_score(c, j) for c, j, *_ in rows["test"]])
     baseline_metrics = _evaluate(rows["test"], baseline_scores)
     slices = fairness_report(rows["test"], test_scores)
+    # Cold-start check: a separate retrain that never sees ~20% of jobs
+    # (no training pair, no TF-IDF/LSA fit text), scored on the same
+    # test candidates against seen vs held-out jobs. Evaluation only —
+    # the served estimator above still trains on the full catalog.
+    cold_start = cold_start_evaluation(ds)
 
     metadata = {
         "model_name": "matchrank",
@@ -183,6 +189,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "threshold_sweep": slices["threshold_sweep"],
         "learning_to_rank": learning_to_rank,
         "listwise_ranking": listwise_ranking,
+        "cold_start_jobs": cold_start,
     }
     model = TrainedModel(estimator=estimator, feature_builder=builder,
                          metadata=metadata)
@@ -197,6 +204,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "fairness": slices,
         "learning_to_rank": learning_to_rank,
         "listwise_ranking": listwise_ranking,
+        "cold_start": cold_start,
     }
     return model, report
 
