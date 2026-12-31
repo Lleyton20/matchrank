@@ -49,6 +49,11 @@ Listwise comparison (ListNet ranker, 390 training lists, loss 3.6889 -> 3.4049):
   test NDCG@10        listwise 0.9120  vs pointwise 0.9174  vs keyword baseline 0.8530
   test Precision@10   listwise 0.8954  test ROC-AUC (squashed scores) 0.9763
 
+Bootstrap 95% CIs (candidate-cluster, 200 resamples of 130 candidates; paired vs baseline):
+  NDCG@10        0.9174  CI [0.9034, 0.9302]  diff vs baseline +0.0644  CI [+0.0489, +0.0799]
+  Precision@10   0.8962  CI [0.8630, 0.9300]  diff vs baseline +0.0423  CI [+0.0300, +0.0554]
+  ROC-AUC        0.9811  CI [0.9772, 0.9851]  diff vs baseline +0.0346  CI [+0.0261, +0.0414]
+
 Cold-start jobs (retrain without 84 of 420 jobs — no training pair, no TF-IDF/LSA fit text from them):
   test NDCG@10  seen jobs 0.9300  vs cold jobs 0.9711  vs cold keyword baseline 0.9329
   test pairs    seen 4179  cold 1021  NDCG@10 gap (seen - cold) -0.0411
@@ -97,6 +102,27 @@ model, which also makes explanations defensible.
 Calibration is checked, not assumed: predicted probabilities track observed
 rates closely (e.g. the 0.9–1.0 bin predicts 0.982 and observes 0.978 across
 1,465 pairs; ECE 0.008 overall).
+
+### Uncertainty (bootstrap confidence intervals)
+
+Point metrics hide how much of a gap is resampling noise, so `bootstrap.py`
+resamples the 130 test **candidates** with replacement (200 replicates,
+keeping each candidate's pairs together — pairs sharing a candidate are
+not independent, so a pair-level bootstrap would understate the width)
+and recomputes the headline metrics each time. The paired difference
+resamples the same candidates for both systems:
+
+| Metric | Estimate | 95% CI | Diff vs baseline | Paired 95% CI |
+|---|---:|---:|---:|---:|
+| NDCG@10 | 0.917 | [0.903, 0.930] | +0.064 | [+0.049, +0.080] |
+| Precision@10 | 0.896 | [0.863, 0.930] | +0.042 | [+0.030, +0.055] |
+| ROC-AUC | 0.981 | [0.977, 0.985] | +0.035 | [+0.026, +0.041] |
+
+Every paired interval excludes zero: on this test set the model's lead
+over the keyword baseline is larger than candidate-resampling noise.
+That is a statement about this synthetic test set, not about new data
+from a different distribution — the cold-start check below covers the
+unseen-jobs direction. Stored in `metadata.json` (`bootstrap_ci`).
 
 ### Error analysis (measured, not anecdotal)
 
@@ -206,6 +232,10 @@ flowchart LR
   evaluated on the same splits as the pointwise models and are
   comparisons, not the served model: their scores are ranking scores,
   not calibrated probabilities.
+- **Bootstrap CIs** (`bootstrap.py`) — candidate-cluster bootstrap
+  (200 resamples) for NDCG@10 / Precision@10 / ROC-AUC, with a paired
+  model-minus-baseline interval on the same resampled candidates.
+  Stored in `metadata.json` and printed by the demo.
 - **Cold-start evaluation** (`coldstart.py`) — a deterministic 20%
   job holdout: the model class is retrained with no training pair and
   no TF-IDF/LSA fit text from the held-out jobs, then the same test
@@ -370,6 +400,10 @@ measured evaluation only.
   degree, experience band, and domain — the attributes synthetic data has.
   Real hiring tools need bias testing across protected groups before any
   production use; this demo must not be used for real hiring decisions.
+- **Bootstrap CIs measure test-set resampling noise only.** They say the
+  lead over the baseline is not an artefact of which candidates landed
+  in the test split; they do not bound performance on real hiring data
+  or a shifted distribution.
 - Single-node, in-memory catalog; no auth, rate limiting, or persistence.
 
 ## Roadmap

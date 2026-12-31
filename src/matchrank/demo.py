@@ -78,6 +78,17 @@ def main() -> None:
           f"  vs cold jobs {cs['cold_job_test_metrics']['roc_auc']:.4f}"
           f"  (pair-level, list-length independent — the cleaner comparison)")
 
+    boot = report["bootstrap"]
+    print(f"\nBootstrap 95% CIs (candidate-cluster, {boot['n_boot_requested']} "
+          f"resamples of {boot['n_candidates']} candidates; paired vs baseline):")
+    for key, label in (("ndcg@10", "NDCG@10"), ("precision@10", "Precision@10"),
+                       ("roc_auc", "ROC-AUC")):
+        s = boot["metrics"][key]
+        d = boot["paired_difference_vs_baseline"][key]
+        print(f"  {label:<14} {s['estimate']:.4f}  CI [{s['ci_low']:.4f}, "
+              f"{s['ci_high']:.4f}]  diff vs baseline {d['estimate']:+.4f}  "
+              f"CI [{d['ci_low']:+.4f}, {d['ci_high']:+.4f}]")
+
     fair = report["fairness"]
     print("\nSlice check at threshold 0.5 (selection rate / recall by group):")
     for grouping in ("by_degree", "by_experience_band"):

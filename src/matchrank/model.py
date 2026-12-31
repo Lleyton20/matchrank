@@ -21,6 +21,7 @@ from .features import (
     FEATURE_NAMES, FeatureBuilder, baseline_score, pairs_for_split,
     split_candidates,
 )
+from .bootstrap import bootstrap_metrics
 from .coldstart import cold_start_evaluation
 from .fairness import fairness_report
 from .metrics import (
@@ -163,6 +164,11 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
     # test candidates against seen vs held-out jobs. Evaluation only —
     # the served estimator above still trains on the full catalog.
     cold_start = cold_start_evaluation(ds)
+    # Uncertainty on the headline numbers: candidate-cluster bootstrap
+    # (pairs sharing a candidate are not independent), with a paired
+    # interval for the model-minus-baseline difference.
+    bootstrap = bootstrap_metrics(rows["test"], test_scores,
+                                  baseline_scores=baseline_scores)
 
     metadata = {
         "model_name": "matchrank",
@@ -190,6 +196,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "learning_to_rank": learning_to_rank,
         "listwise_ranking": listwise_ranking,
         "cold_start_jobs": cold_start,
+        "bootstrap_ci": bootstrap,
     }
     model = TrainedModel(estimator=estimator, feature_builder=builder,
                          metadata=metadata)
@@ -205,6 +212,7 @@ def train_and_evaluate(dataset: Dataset | None = None, seed: int = 42,
         "learning_to_rank": learning_to_rank,
         "listwise_ranking": listwise_ranking,
         "cold_start": cold_start,
+        "bootstrap": bootstrap,
     }
     return model, report
 

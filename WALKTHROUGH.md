@@ -202,6 +202,28 @@ kinds of jobs. The served model still trains on the full catalog; this
 is an evaluation in `metadata.json` (`cold_start_jobs`), not a second
 model.
 
+## Bootstrap confidence intervals (added later)
+
+A point estimate like NDCG 0.917 vs baseline 0.853 invites the question
+"is that gap real, or luck of the split?" — so `bootstrap.py` answers it
+with a **candidate-cluster bootstrap**: resample the 130 test candidates
+with replacement 200 times, keep each candidate's pairs together (pairs
+sharing a candidate are not independent — resampling pairs would make
+the interval too narrow), and recompute NDCG@10, Precision@10, and
+ROC-AUC on every resample. The 2.5th–97.5th percentiles are the 95% CI.
+
+The comparison that matters is **paired**: the same resampled candidates
+are scored by the model and the keyword baseline, so the difference
+interval removes candidate-difficulty noise. Results: NDCG@10 0.917,
+CI [0.903, 0.930], paired diff +0.064 [+0.049, +0.080]; Precision@10
+diff +0.042 [+0.030, +0.055]; ROC-AUC diff +0.035 [+0.026, +0.041].
+Every paired interval excludes zero — say exactly that, and then say
+the limit: this bounds resampling noise on *this* synthetic test set,
+not performance on real or shifted data (cold-start covers unseen jobs;
+nothing here covers real hiring data). Duplicate candidate draws get
+distinct keys in the implementation, or a candidate drawn twice would
+silently merge into one longer list and corrupt the ranking metrics.
+
 ## Docker packaging (added 2026-12-20)
 
 `docker compose up --build` serves the API on :8000 from a pinned
@@ -236,4 +258,7 @@ loss 3.689 → 3.405, validation NDCG 0.912 / test 0.912 — ties validation,
 below pointwise on test, so it also stays a comparison · cold-start jobs:
 84 of 420 jobs held out of training and the TF-IDF/LSA fit entirely,
 ROC-AUC 0.972 on cold jobs vs 0.983 on seen (compare AUC, not NDCG —
-cold lists are ~8 pairs long and that inflates @10 metrics).
+cold lists are ~8 pairs long and that inflates @10 metrics) ·
+bootstrap CIs: 200 candidate-cluster resamples, NDCG@10 0.917
+[0.903, 0.930], paired diff vs baseline +0.064 [+0.049, +0.080] —
+no paired interval includes zero.
